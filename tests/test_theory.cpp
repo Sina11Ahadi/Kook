@@ -192,7 +192,15 @@ int main() {
     KOOK_CHECK_EQ(ctx, fFaS.base, std::string("لا"));
     KOOK_CHECK_EQ(ctx, fFaS.accidentalKey, std::string("koron"));
 
-    // 8. Western counts
+    // 8. Only confirmed gushehs remain
+    KOOK_CHECK(ctx, !allGushehs().empty());
+    KOOK_CHECK_EQ(ctx, allGushehs().size(), 17u);
+    for (const auto& g : allGushehs()) {
+        KOOK_CHECK(ctx, g.verified);
+    }
+    KOOK_CHECK(ctx, findGusheh("segah_mokhalef") == nullptr);
+
+    // 9. Western counts
     KOOK_CHECK_EQ(ctx, presetsByFamily(PresetFamily::Western).size(), 36u);
 
     std::cout << "test_theory: " << ctx.checks << " checks, "

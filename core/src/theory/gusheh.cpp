@@ -41,11 +41,6 @@ std::vector<Gusheh> buildAllGushehs() {
          "Standard Shur tuning; high-register gusheh (Persian Wikipedia / santur method).",
          "Upper-register gusheh in Shur; no retuning needed.",
          "گوشه اوج در شور؛ با همان کوک پایه شور اجرا می‌شود."},
-        {"shur_razavi", "Razavi", "رضوی", "shur", {},
-         4, 1, false,
-         "Needs confirmation: some radifs emphasize upper moteghayer notes; kept at base Shur tuning.",
-         "Experimental: base Shur tuning (no unverified alterations applied).",
-         "نیاز به بررسی نوازنده: با کوک پایه شور تعریف شده است."},
         {"shur_hosseini", "Hosseini", "حسینی", "shur", {},
          4, 1, true,
          "Standard Shur tuning; upper-register gusheh (avayesepehr.com / radif sources).",
@@ -74,19 +69,7 @@ std::vector<Gusheh> buildAllGushehs() {
          "High-register gusheh in Afshari.",
          "گوشه اوج در آواز افشاری؛ با همان کوک افشاری."},
 
-        // ===== NAVA =====
-        {"nava_neyshaburak", "Neyshaburak", "نیشابورک", "nava", {},
-         4, 1, false,
-         "Unverified: alterations vary across radifs; kept at base Nava tuning for review.",
-         "Experimental: base Nava tuning (review alterations if needed).",
-         "آزمایشی / نیاز به بررسی: با کوک پایه نوا."},
-
         // ===== HOMAYOUN =====
-        {"homayoun_chakavak", "Chakavak", "چکاوک", "homayoun", {},
-         4, 1, false,
-         "Unverified: kept at base Homayoun tuning; please confirm any moteghayer alteration.",
-         "Experimental: base Homayoun tuning.",
-         "آزمایشی / نیاز به بررسی: با کوک پایه همایون."},
         {"homayoun_bidad", "Bidad", "بیداد", "homayoun", {},
          5, 1, true,
          "Standard Homayoun tuning; climactic gusheh shifting emphasis to upper degrees (khorshidmusicacademy.com).",
@@ -97,45 +80,6 @@ std::vector<Gusheh> buildAllGushehs() {
          "Standard Homayoun tuning on santur (santur method / avayesepehr.com).",
          "Famous gusheh/avaz associated with Homayoun; uses Homayoun tuning.",
          "گوشه مشهور همایون؛ معمولاً با کوک همایون اجرا می‌شود."},
-        {"homayoun_leyli_majnun", "Leyli-o-Majnun", "لیلی و مجنون", "homayoun", {},
-         4, 1, false,
-         "Unverified: kept at base Homayoun tuning for player review.",
-         "Experimental: base Homayoun tuning.",
-         "آزمایشی / نیاز به بررسی: با کوک پایه همایون."},
-        {"homayoun_bakhtiari", "Bakhtiari", "بختیاری", "homayoun", {},
-         4, 1, false,
-         "Unverified: kept at base Homayoun tuning for player review.",
-         "Experimental: base Homayoun tuning.",
-         "آزمایشی / نیاز به بررسی: با کوک پایه همایون."},
-
-        // ===== BAYAT-E ESFAHAN =====
-        {"esfahan_bayat_raje", "Bayat-e Raje", "بیات راجع", "bayat_esfahan", {},
-         5, 3, false,
-         "Unverified: kept at base Bayat-e Esfahan tuning; confirm moteghayer note in your radif.",
-         "Experimental: base Bayat-e Esfahan tuning.",
-         "آزمایشی / نیاز به بررسی: با کوک پایه بیات اصفهان."},
-
-        // ===== SEGAH =====
-        {"segah_zabol", "Zabol", "زابل", "segah", {},
-         3, 1, false,
-         "Unverified: Segah Zabol often uses base Segah tuning with altered emphasis; confirm with player.",
-         "Experimental: base Segah tuning.",
-         "آزمایشی / نیاز به بررسی: با کوک پایه سه‌گاه."},
-        {"segah_mokhalef", "Mokhalef", "مخالف", "segah", {},
-         6, 1, false,
-         "Unverified: Mokhalef in Segah modulates toward Homayoun-like intervals; exact retuning varies by radif.",
-         "Experimental: base Segah tuning (no unverified retuning applied).",
-         "آزمایشی / نیاز به بررسی: بدون تغییر کوک تأییدنشده."},
-        {"segah_muyeh", "Muyeh", "مویه", "segah", {},
-         4, 1, false,
-         "Unverified: exact accidental shift varies across radifs; kept at base Segah tuning.",
-         "Experimental: base Segah tuning.",
-         "آزمایشی / نیاز به بررسی: با کوک پایه سه‌گاه."},
-        {"segah_hesar", "Hesar", "حصار", "segah", {},
-         5, 1, false,
-         "Unverified: modulation varies across radifs; kept at base Segah tuning.",
-         "Experimental: base Segah tuning.",
-         "آزمایشی / نیاز به بررسی: با کوک پایه سه‌گاه."},
 
         // ===== CHAHARGAH =====
         {"chahargah_zabol", "Zabol", "زابل", "chahargah", {},
@@ -153,11 +97,6 @@ std::vector<Gusheh> buildAllGushehs() {
          "Standard Chahargah tuning; shifts tonal center to 6th degree (Wikipedia / radifdan.com).",
          "Climactic gusheh on the 6th degree of Chahargah.",
          "گوشه اوج چهارگاه روی درجه ۶؛ با کوک پایه چهارگاه."},
-        {"chahargah_mansuri", "Mansuri", "منصوری", "chahargah", {},
-         5, 1, false,
-         "Unverified: some sources describe microtonal shifts in Mansuri (placing it closer to Homayoun/Chahargah bridge).",
-         "Experimental: base Chahargah tuning.",
-         "آزمایشی / نیاز به بررسی: با کوک پایه چهارگاه."},
 
         // ===== MAHUR =====
         {"mahur_delkash", "Delkash", "دلکش", "mahur",
@@ -181,24 +120,7 @@ std::vector<Gusheh> buildAllGushehs() {
          5, 1, true,
          "Standard Mahur tuning; high-register gusheh (mahoor.com / Payvar radif).",
          "Upper-register gusheh of Mahur; standard Mahur tuning.",
-         "گوشه اوج ماهور؛ هم‌کوک با پایه ماهور."},
-
-        // ===== RAST-PANJGAH =====
-        {"rast_panjgah_panjgah", "Panjgah", "پنجگاه", "rast_panjgah", {},
-         5, 1, false,
-         "Unverified: kept at base Rast-Panjgah tuning for review.",
-         "Experimental: base Rast-Panjgah tuning.",
-         "آزمایشی / نیاز به بررسی: با کوک پایه راست‌پنجگاه."},
-        {"rast_panjgah_bahr_e_nur", "Bahr-e Nur", "بحر نور", "rast_panjgah", {},
-         5, 1, false,
-         "Unverified: kept at base Rast-Panjgah tuning for review.",
-         "Experimental: base Rast-Panjgah tuning.",
-         "آزمایشی / نیاز به بررسی: با کوک پایه راست‌پنجگاه."},
-        {"rast_panjgah_neyriz", "Neyriz", "نیریز", "rast_panjgah", {},
-         3, 1, false,
-         "Unverified: Neyriz sometimes alters the 3rd/6th degree depending on radif; kept at base tuning.",
-         "Experimental: base Rast-Panjgah tuning.",
-         "آزمایشی / نیاز به بررسی: با کوک پایه راست‌پنجگاه."}
+         "گوشه اوج ماهور؛ هم‌کوک با پایه ماهور."}
     };
 }
 

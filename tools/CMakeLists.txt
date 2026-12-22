@@ -1,0 +1,2 @@
+add_executable(kook_analyze kook_analyze.cpp)
+target_link_libraries(kook_analyze PRIVATE kookcore)

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Kook Santur Tuner
+Name[fa]=کوک — تیونر سنتور
+Comment=Audio spectrum analyzer and musical instrument tuner specialized for santur
+Comment[fa]=تحلیلگر طیف صدا و تیونر تخصصی سنتور
+Exec=kook
+Icon=kook
+Terminal=false
+Categories=AudioVideo;Audio;Music;
+Keywords=santur;santoor;tuner;dastgah;persian;music;microtone;koron;

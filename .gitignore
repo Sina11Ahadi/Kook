@@ -1,0 +1,9 @@
+build*/
+*.user
+.cache/
+compile_commands.json
+.vscode/
+*.wav
+!tests/data/*.wav
+*.deb
+*.qm

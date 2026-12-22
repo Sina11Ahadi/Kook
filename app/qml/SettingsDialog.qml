@@ -1,0 +1,130 @@
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import Kook.Backend 1.0
+
+Dialog {
+    id: root
+    title: qsTr("Settings")
+    modal: true
+    anchors.centerIn: Overlay.overlay
+    width: Math.min(480, parent ? parent.width - 32 : 480)
+    standardButtons: Dialog.Close
+
+    ColumnLayout {
+        width: parent.width
+        spacing: 14
+
+        // Language
+        RowLayout {
+            Layout.fillWidth: true
+            Text { text: qsTr("Language"); Layout.fillWidth: true; color: "#EAECEF" }
+            ComboBox {
+                Layout.preferredWidth: 180
+                model: ["English", "فارسی"]
+                currentIndex: AppSettings.isPersian ? 1 : 0
+                onActivated: function(idx) {
+                    AppSettings.language = (idx === 1) ? "fa" : "en";
+                }
+            }
+        }
+
+        // Note naming scheme
+        RowLayout {
+            Layout.fillWidth: true
+            Text { text: qsTr("Note names"); Layout.fillWidth: true; color: "#EAECEF" }
+            ComboBox {
+                Layout.preferredWidth: 180
+                model: [qsTr("Solfège (Do Re Mi)"), qsTr("Letters (C D E)")]
+                currentIndex: AppSettings.noteScheme
+                onActivated: function(idx) { AppSettings.noteScheme = idx; }
+            }
+        }
+
+        // Reference A4
+        RowLayout {
+            Layout.fillWidth: true
+            Text { text: qsTr("A4 reference (Hz)"); Layout.fillWidth: true; color: "#EAECEF" }
+            SpinBox {
+                from: 415
+                to: 466
+                value: Math.round(AppSettings.a4Hz)
+                onValueModified: AppSettings.a4Hz = value
+            }
+        }
+
+        // Koron offset (strict -50 default)
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: 2
+            RowLayout {
+                Layout.fillWidth: true
+                Text { text: qsTr("Koron offset (24-EDO = -50 ¢)"); Layout.fillWidth: true; color: "#EAECEF" }
+                Text { text: AppSettings.koronCents.toFixed(0) + " ¢"; color: "#D4A359"; font.bold: true }
+            }
+            Slider {
+                Layout.fillWidth: true
+                from: -65
+                to: -20
+                stepSize: 1
+                value: AppSettings.koronCents
+                onMoved: AppSettings.koronCents = value
+            }
+        }
+
+        // Noise gate threshold
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: 2
+            RowLayout {
+                Layout.fillWidth: true
+                Text { text: qsTr("Microphone gate"); Layout.fillWidth: true; color: "#EAECEF" }
+                Text { text: AppSettings.gateDb.toFixed(0) + " dB"; color: "#D4A359"; font.bold: true }
+            }
+            Slider {
+                Layout.fillWidth: true
+                from: -70
+                to: -25
+                stepSize: 1
+                value: AppSettings.gateDb
+                onMoved: AppSettings.gateDb = value
+            }
+        }
+
+        // Input device
+        RowLayout {
+            Layout.fillWidth: true
+            Text { text: qsTr("Microphone"); Layout.fillWidth: true; color: "#EAECEF" }
+            ComboBox {
+                id: devCombo
+                Layout.preferredWidth: 230
+                textRole: "description"
+                valueRole: "id"
+                model: TunerController.audioInput.inputDevices
+                onActivated: function(idx) {
+                    var item = model[idx];
+                    if (item) AppSettings.audioDeviceId = item.id;
+                }
+                Component.onCompleted: syncDev()
+                onModelChanged: syncDev()
+                function syncDev() {
+                    var target = AppSettings.audioDeviceId;
+                    for (var i = 0; i < model.length; ++i) {
+                        if (model[i].id === target) {
+                            currentIndex = i;
+                            return;
+                        }
+                    }
+                    if (model.length > 0) currentIndex = 0;
+                }
+            }
+        }
+
+        // Orientation
+        CheckBox {
+            text: qsTr("Show lowest course (1) at bottom")
+            checked: AppSettings.lowAtBottom
+            onToggled: AppSettings.lowAtBottom = checked
+        }
+    }
+}

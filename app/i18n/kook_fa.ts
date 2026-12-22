@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE TS>
+<TS version="2.1" language="fa_IR">
+<context>
+    <name>Main</name>
+    <message><source>Kook — Santur Tuner</source><translation>کوک — تیونر سنتور</translation></message>
+    <message><source>Kook</source><translation>کوک</translation></message>
+    <message><source>Free</source><translation>آزاد</translation></message>
+    <message><source>Guided</source><translation>گام‌به‌گام</translation></message>
+    <message><source>Retune</source><translation>تغییرات کوک</translation></message>
+</context>
+<context>
+    <name>TunerGauge</name>
+    <message><source>Locked: %1</source><translation>قفل روی: %1</translation></message>
+    <message><source>Strike a string</source><translation>به یک سیم ضربه بزنید</translation></message>
+    <message><source>(hold)</source><translation>(ثابت)</translation></message>
+    <message><source>Unlock</source><translation>باز کردن قفل</translation></message>
+    <message><source>■ Stop</source><translation>■ توقف</translation></message>
+    <message><source>♪ Reference</source><translation>♪ صدای مرجع</translation></message>
+    <message><source>Loop</source><translation>تکرار</translation></message>
+    <message><source>Target: %1 Hz</source><translation>هدف: %1 Hz</translation></message>
+    <message><source>Unison meter: waiting for sustained note…</source><translation>سنجش ضربان هم‌صدا: منتظر صدای پایدار…</translation></message>
+    <message><source>4-string spread ≈ %1 ¢  •  beating %2 Hz</source><translation>اختلاف ۴ سیم ≈ %1 سنت  •  ضربان %2 Hz</translation></message>
+    <message><source>Unison clean (no strong beating detected)</source><translation>هم‌صدایی تمیز (ضربان شدیدی دیده نشد)</translation></message>
+    <message><source>Mic</source><translation>میکروفون</translation></message>
+</context>
+<context>
+    <name>SanturMap</name>
+    <message><source>Santur Map (9 Bridges)</source><translation>نقشه سنتور (۹ خرک)</translation></message>
+    <message><source>In tune</source><translation>کوک</translation></message>
+    <message><source>Near</source><translation>نزدیک</translation></message>
+    <message><source>Off</source><translation>خارج</translation></message>
+    <message><source>High (left of bridge)</source><translation>پشت خرک (اوج)</translation></message>
+    <message><source>Middle (white steel)</source><translation>سیم‌های سفید (میانی)</translation></message>
+    <message><source>Low (yellow brass)</source><translation>سیم‌های زرد (بم)</translation></message>
+    <message><source>Click any position to lock the target. High notes share the Middle string.</source><translation>برای قفل کردن نت هدف، روی هر خرک کلیک کنید. پشت خرک با سیم سفید مشترک است.</translation></message>
+</context>
+<context>
+    <name>PresetPicker</name>
+    <message><source>Family</source><translation>دسته</translation></message>
+    <message><source>Dastgah</source><translation>دستگاه</translation></message>
+    <message><source>Avaz</source><translation>آواز</translation></message>
+    <message><source>Western</source><translation>غربی</translation></message>
+    <message><source>Dastgah / Key</source><translation>دستگاه / گام</translation></message>
+    <message><source>Tonic</source><translation>نت پایه</translation></message>
+    <message><source>Gusheh</source><translation>گوشه</translation></message>
+    <message><source>Clear marks</source><translation>پاک کردن نشانه‌ها</translation></message>
+</context>
+<context>
+    <name>GuidedPanel</name>
+    <message><source>Guided Tuning — %1 / %2</source><translation>کوک گام‌به‌گام — %1 / %2</translation></message>
+    <message><source>Prev</source><translation>قبلی</translation></message>
+    <message><source>Next</source><translation>بعدی</translation></message>
+    <message><source>Restart</source><translation>شروع مجدد</translation></message>
+    <message><source>Hold the note within ±3 ¢ for 1 second to auto-advance.</source><translation>نت را برای ۱ ثانیه در محدوده ±۳ سنت نگه دارید تا خودکار جلو برود.</translation></message>
+</context>
+<context>
+    <name>RetunePanel</name>
+    <message><source>Retune Changes (%1)</source><translation>تغییرات کوک (%1)</translation></message>
+    <message><source>Compare from:</source><translation>مقایسه با:</translation></message>
+    <message><source>No retuning needed — all courses match the previous tuning.</source><translation>نیازی به تغییر کوک نیست — همه سیم‌ها با کوک قبلی یکسان‌اند.</translation></message>
+</context>
+<context>
+    <name>SpectrumView</name>
+    <message><source>Live Spectrum (100 Hz – 5 kHz)</source><translation>طیف فرکانسی زنده (100 Hz – 5 kHz)</translation></message>
+    <message><source>— gold dashed lines = target harmonics</source><translation>— خطوط طلایی = هارمونیک‌های هدف</translation></message>
+    <message><source>Hide</source><translation>پنهان کردن</translation></message>
+    <message><source>Show</source><translation>نمایش</translation></message>
+</context>
+<context>
+    <name>SettingsDialog</name>
+    <message><source>Settings</source><translation>تنظیمات</translation></message>
+    <message><source>Language</source><translation>زبان</translation></message>
+    <message><source>Note names</source><translation>نام نت‌ها</translation></message>
+    <message><source>Solfège (Do Re Mi)</source><translation>سلفژ (دو ر می)</translation></message>
+    <message><source>Letters (C D E)</source><translation>حروف (C D E)</translation></message>
+    <message><source>A4 reference (Hz)</source><translation>مرجع لا۴ (هرتز)</translation></message>
+    <message><source>Koron offset (24-EDO = -50 ¢)</source><translation>مقدار کرن (۲۴ پرده‌ای = ‎-50 سنت)</translation></message>
+    <message><source>Microphone gate</source><translation>آستانه میکروفون</translation></message>
+    <message><source>Microphone</source><translation>میکروفون</translation></message>
+    <message><source>Show lowest course (1) at bottom</source><translation>نمایش خرک اول (بم‌ترین) در پایین</translation></message>
+</context>
+<context>
+    <name>TunerController</name>
+    <message><source>Base tuning</source><translation>کوک پایه</translation></message>
+    <message><source>Shahed: %1</source><translation>شاهد: %1</translation></message>
+    <message><source>Ist: %1</source><translation>ایست: %1</translation></message>
+    <message><source>Moteghayer: %1</source><translation>متغیر: %1</translation></message>
+    <message><source>Low row (yellow brass)</source><translation>ردیف پایین (سیم‌های زرد)</translation></message>
+    <message><source>Middle row (white steel)</source><translation>ردیف میانی (سیم‌های سفید)</translation></message>
+    <message><source>High row — Bridge placement check</source><translation>ردیف بالا — بررسی محل خرک</translation></message>
+    <message><source>Strike this high note to verify the bridge position.</source><translation>برای بررسی دقیق محل خرک، به سیم پشت خرک ضربه بزنید.</translation></message>
+</context>
+<context>
+    <name>AudioInput</name>
+    <message><source>No microphone detected. Connect an input device to tune.</source><translation>میکروفونی شناسایی نشد. یک ورودی صدا متصل کنید.</translation></message>
+    <message><source>Selected microphone reported an unsupported audio format.</source><translation>فرمت صوتی میکروفون انتخاب‌شده پشتیبانی نمی‌شود.</translation></message>
+    <message><source>Failed to open microphone stream.</source><translation>باز کردن جریان صدای میکروفون ناموفق بود.</translation></message>
+    <message><source>Audio input stopped due to a microphone error.</source><translation>ورودی صدا به دلیل خطای میکروفون متوقف شد.</translation></message>
+</context>
+</TS>

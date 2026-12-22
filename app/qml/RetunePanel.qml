@@ -9,9 +9,15 @@ Rectangle {
     color: "#1C1E26"
     border.color: "#2A2D39"
     border.width: 1
+    implicitHeight: innerCol.implicitHeight + 28
+
+    readonly property var presetChoices: TunerController.allPresetChoices
 
     ColumnLayout {
-        anchors.fill: parent
+        id: innerCol
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.top: parent.top
         anchors.margins: 14
         spacing: 10
 
@@ -36,29 +42,38 @@ Rectangle {
 
             ComboBox {
                 id: compareCombo
-                Layout.preferredWidth: 190
-                textRole: "label"
-                valueRole: "presetId"
-                model: TunerController.allPresetChoices
+                Layout.preferredWidth: 210
+                Layout.preferredHeight: 38
+                model: root.presetChoices.map(function(it) { return it.label; })
+                background: Rectangle {
+                    radius: 8
+                    color: compareCombo.hovered ? "#2B3040" : "#252936"
+                    border.color: compareCombo.activeFocus ? "#D4A359" : "#343A4C"
+                    border.width: 1
+                }
                 onActivated: function(idx) {
-                    var item = model[idx];
-                    if (item) TunerController.compareFromPresetId = item.presetId;
+                    if (idx >= 0 && idx < root.presetChoices.length) {
+                        TunerController.compareFromPresetId = root.presetChoices[idx].presetId;
+                    }
                 }
                 Component.onCompleted: syncIndex()
                 onModelChanged: syncIndex()
                 function syncIndex() {
-                    for (var i = 0; i < model.length; ++i) {
-                        if (model[i].presetId === TunerController.compareFromPresetId) {
+                    for (var i = 0; i < root.presetChoices.length; ++i) {
+                        if (root.presetChoices[i].presetId === TunerController.compareFromPresetId) {
                             currentIndex = i;
                             return;
                         }
                     }
+                    if (root.presetChoices.length > 0) currentIndex = 0;
                 }
             }
         }
 
         Text {
             visible: TunerController.retuneDiffCount === 0
+            Layout.fillWidth: true
+            wrapMode: Text.WordWrap
             text: qsTr("No retuning needed — all courses match the previous tuning.")
             color: "#2ECC71"
             font.pixelSize: 13
@@ -80,16 +95,18 @@ Rectangle {
                     width: chipRow.implicitWidth + 18
                     height: 36
 
-                    RowLayout {
+                    Row {
                         id: chipRow
                         anchors.centerIn: parent
                         spacing: 6
+                        layoutDirection: Qt.LeftToRight
 
                         Text {
                             text: modelData.posLabel
                             color: "#EAECEF"
                             font.pixelSize: 12
                             font.bold: true
+                            anchors.verticalCenter: parent.verticalCenter
                         }
                         NoteLabel {
                             noteBase: modelData.fromBase
@@ -97,12 +114,14 @@ Rectangle {
                             showNatural: true
                             pixelSize: 13
                             textColor: "#9AA3B2"
+                            anchors.verticalCenter: parent.verticalCenter
                         }
                         Text {
                             text: modelData.direction > 0 ? "↑" : "↓"
                             color: modelData.direction > 0 ? "#4DA3FF" : "#F39C12"
                             font.pixelSize: 14
                             font.bold: true
+                            anchors.verticalCenter: parent.verticalCenter
                         }
                         NoteLabel {
                             noteBase: modelData.toBase
@@ -110,6 +129,7 @@ Rectangle {
                             showNatural: true
                             pixelSize: 13
                             textColor: "#F2F4F8"
+                            anchors.verticalCenter: parent.verticalCenter
                         }
                     }
 
@@ -121,5 +141,11 @@ Rectangle {
                 }
             }
         }
+    }
+
+    Connections {
+        target: TunerController
+        function onRetuneDiffChanged() { compareCombo.syncIndex(); }
+        function onPresetListsChanged() { compareCombo.syncIndex(); }
     }
 }

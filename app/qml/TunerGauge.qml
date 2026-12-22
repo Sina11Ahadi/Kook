@@ -9,6 +9,8 @@ Rectangle {
     color: "#1C1E26"
     border.color: statusBorderColor
     border.width: TunerController.hasSignal ? 1.5 : 1
+    implicitHeight: gaugeCol.implicitHeight + 36
+    clip: true
 
     readonly property color accentColor: {
         if (!TunerController.hasSignal) return "#D4A359";
@@ -21,11 +23,14 @@ Rectangle {
                                                : "#2A2D39"
 
     ColumnLayout {
-        anchors.fill: parent
+        id: gaugeCol
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.top: parent.top
         anchors.margins: 18
         spacing: 12
 
-        // Position badge + Lock indicator
+        // Position badge + Lock indicator + Reference tone controls
         RowLayout {
             Layout.fillWidth: true
             spacing: 8
@@ -35,10 +40,10 @@ Rectangle {
                 color: TunerController.hasSignal ? "#252936" : "#222530"
                 border.color: TunerController.isAmbiguous ? "#F39C12" : "#303444"
                 border.width: 1
-                Layout.preferredHeight: 30
+                Layout.preferredHeight: 32
                 Layout.preferredWidth: posRow.implicitWidth + 20
 
-                RowLayout {
+                Row {
                     id: posRow
                     anchors.centerIn: parent
                     spacing: 6
@@ -61,25 +66,48 @@ Rectangle {
                         text: qsTr("(hold)")
                         color: "#9AA3B2"
                         font.pixelSize: 11
+                        anchors.verticalCenter: parent.verticalCenter
                     }
                 }
             }
 
-            Button {
+            Rectangle {
                 visible: TunerController.lockedPosId !== "" && TunerController.activeMode !== 1
-                text: qsTr("Unlock")
-                flat: true
-                font.pixelSize: 12
-                onClicked: TunerController.clearLock()
+                implicitWidth: unlockLbl.implicitWidth + 18
+                implicitHeight: 30
+                radius: 7
+                color: unlockArea.containsMouse ? "#32384A" : "#252936"
+                border.color: "#3A4052"
+                border.width: 1
+                Text { id: unlockLbl; anchors.centerIn: parent; text: qsTr("Unlock"); color: "#EAECEF"; font.pixelSize: 12 }
+                MouseArea { id: unlockArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: TunerController.clearLock() }
             }
 
             Item { Layout.fillWidth: true }
 
             // Reference pluck button
-            ToolButton {
-                text: ToneGenerator.playing ? qsTr("■ Stop") : qsTr("♪ Reference")
-                onClicked: ToneGenerator.toggleFrequency(TunerController.referenceTargetHz)
-                font.pixelSize: 13
+            Rectangle {
+                implicitWidth: refLbl.implicitWidth + 22
+                implicitHeight: 32
+                radius: 8
+                color: ToneGenerator.playing ? "#3C311E" : (refArea.containsMouse ? "#2B3040" : "#222632")
+                border.color: ToneGenerator.playing ? "#D4A359" : "#343A4C"
+                border.width: 1
+                Text {
+                    id: refLbl
+                    anchors.centerIn: parent
+                    text: ToneGenerator.playing ? qsTr("■ Stop") : qsTr("♪ Reference")
+                    color: ToneGenerator.playing ? "#F5C469" : "#EAECEF"
+                    font.pixelSize: 12
+                    font.bold: ToneGenerator.playing
+                }
+                MouseArea {
+                    id: refArea
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: ToneGenerator.toggleFrequency(TunerController.referenceTargetHz)
+                }
             }
 
             CheckBox {
@@ -93,7 +121,7 @@ Rectangle {
         // Main semi-circular cents gauge (always flat left, sharp right)
         Item {
             Layout.fillWidth: true
-            Layout.preferredHeight: 190
+            Layout.preferredHeight: 185
             Layout.alignment: Qt.AlignHCenter
             LayoutMirroring.enabled: false
 
@@ -123,8 +151,8 @@ Rectangle {
                     var ctx = getContext("2d");
                     ctx.reset();
                     var cx = width / 2;
-                    var cy = height - 22;
-                    var r = Math.min(width * 0.42, height - 42);
+                    var cy = height - 20;
+                    var r = Math.min(width * 0.40, height - 42);
                     if (r < 30) return;
 
                     var startAng = Math.PI * 1.12;
@@ -207,10 +235,10 @@ Rectangle {
             }
         }
 
-        // Large note label & numeric readout
+        // Centered large note label, numeric readout, and tuning action hint
         ColumnLayout {
             Layout.fillWidth: true
-            spacing: 4
+            spacing: 6
 
             NoteLabel {
                 Layout.alignment: Qt.AlignHCenter
@@ -219,40 +247,64 @@ Rectangle {
                 octave: TunerController.noteOctave
                 showOctave: TunerController.noteBase !== ""
                 textColor: TunerController.hasSignal ? root.accentColor : "#C7CEDB"
-                pixelSize: 54
+                pixelSize: 52
             }
 
-            RowLayout {
-                Layout.alignment: Qt.AlignHCenter
+            Item {
+                Layout.fillWidth: true
+                implicitHeight: metricsRow.implicitHeight
                 LayoutMirroring.enabled: false
-                spacing: 18
 
-                Text {
-                    text: {
-                        if (!TunerController.hasSignal) return "— ¢";
-                        var c = TunerController.cents;
-                        return (c >= 0 ? "+" : "") + c.toFixed(1) + " ¢";
+                Row {
+                    id: metricsRow
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    spacing: 18
+
+                    Text {
+                        text: {
+                            if (!TunerController.hasSignal) return "— ¢";
+                            var c = TunerController.cents;
+                            return (c >= 0 ? "+" : "") + c.toFixed(1) + " ¢";
+                        }
+                        color: TunerController.hasSignal ? root.accentColor : "#7D8698"
+                        font.pixelSize: 20
+                        font.bold: true
+                        anchors.verticalCenter: parent.verticalCenter
                     }
-                    color: TunerController.hasSignal ? root.accentColor : "#7D8698"
-                    font.pixelSize: 20
-                    font.bold: true
-                }
 
-                Text {
-                    text: TunerController.hasSignal
-                          ? (TunerController.measuredHz.toFixed(1) + " Hz")
-                          : "— Hz"
-                    color: "#C7CEDB"
-                    font.pixelSize: 16
-                }
+                    Text {
+                        text: TunerController.hasSignal
+                              ? (TunerController.measuredHz.toFixed(1) + " Hz")
+                              : "— Hz"
+                        color: "#C7CEDB"
+                        font.pixelSize: 16
+                        anchors.verticalCenter: parent.verticalCenter
+                    }
 
-                Text {
-                    text: TunerController.targetHz > 10
-                          ? qsTr("Target: %1 Hz").arg(TunerController.targetHz.toFixed(1))
-                          : ""
-                    color: "#8C96A8"
-                    font.pixelSize: 13
+                    Text {
+                        text: TunerController.targetHz > 10
+                              ? qsTr("Target: %1 Hz").arg(TunerController.targetHz.toFixed(1))
+                              : ""
+                        color: "#8C96A8"
+                        font.pixelSize: 13
+                        anchors.verticalCenter: parent.verticalCenter
+                    }
                 }
+            }
+
+            // Explicit directional tuning instruction
+            Text {
+                Layout.fillWidth: true
+                horizontalAlignment: Text.AlignHCenter
+                text: {
+                    if (!TunerController.hasSignal) return " ";
+                    if (TunerController.tuningState === 1) return qsTr("✓ In tune");
+                    if (TunerController.cents < -3) return qsTr("↑ Flat — tighten peg to raise pitch");
+                    return qsTr("↓ Sharp — loosen peg to lower pitch");
+                }
+                color: TunerController.hasSignal ? root.accentColor : "transparent"
+                font.pixelSize: 13
+                font.bold: true
             }
         }
 
@@ -332,7 +384,7 @@ Rectangle {
                 text: TunerController.rmsDb > -100 ? (TunerController.rmsDb.toFixed(0) + " dB") : "—"
                 color: "#7D8698"
                 font.pixelSize: 11
-                Layout.preferredWidth: 42
+                Layout.preferredWidth: 46
                 horizontalAlignment: Text.AlignRight
             }
         }

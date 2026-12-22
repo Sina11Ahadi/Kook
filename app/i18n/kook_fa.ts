@@ -5,9 +5,10 @@
     <name>Main</name>
     <message><source>Kook — Santur Tuner</source><translation>کوک — تیونر سنتور</translation></message>
     <message><source>Kook</source><translation>کوک</translation></message>
-    <message><source>Free</source><translation>آزاد</translation></message>
-    <message><source>Guided</source><translation>گام‌به‌گام</translation></message>
-    <message><source>Retune</source><translation>تغییرات کوک</translation></message>
+    <message><source>Free Tuning</source><translation>کوک آزاد</translation></message>
+    <message><source>Guided Tuning</source><translation>کوک گام‌به‌گام</translation></message>
+    <message><source>Retune Diff</source><translation>تغییرات کوک</translation></message>
+    <message><source>Settings</source><translation>تنظیمات</translation></message>
 </context>
 <context>
     <name>TunerGauge</name>
@@ -19,6 +20,9 @@
     <message><source>♪ Reference</source><translation>♪ صدای مرجع</translation></message>
     <message><source>Loop</source><translation>تکرار</translation></message>
     <message><source>Target: %1 Hz</source><translation>هدف: %1 Hz</translation></message>
+    <message><source>✓ In tune</source><translation>✓ کوک دقیق</translation></message>
+    <message><source>↑ Flat — tighten peg to raise pitch</source><translation>↑ بم است — گوشی را سفت کنید</translation></message>
+    <message><source>↓ Sharp — loosen peg to lower pitch</source><translation>↓ زیر است — گوشی را شل کنید</translation></message>
     <message><source>Unison meter: waiting for sustained note…</source><translation>سنجش ضربان هم‌صدا: منتظر صدای پایدار…</translation></message>
     <message><source>4-string spread ≈ %1 ¢  •  beating %2 Hz</source><translation>اختلاف ۴ سیم ≈ %1 سنت  •  ضربان %2 Hz</translation></message>
     <message><source>Unison clean (no strong beating detected)</source><translation>هم‌صدایی تمیز (ضربان شدیدی دیده نشد)</translation></message>
@@ -30,9 +34,21 @@
     <message><source>In tune</source><translation>کوک</translation></message>
     <message><source>Near</source><translation>نزدیک</translation></message>
     <message><source>Off</source><translation>خارج</translation></message>
+    <message><source>✓ In tune (±3¢)</source><translation>✓ کوک (±۳ سنت)</translation></message>
+    <message><source>↑ Flat (tighten)  ↓ Sharp (loosen)</source><translation>↑ بم (سفت کردن)  ↓ زیر (شل کردن)</translation></message>
+    <message><source>Bridge: ← move left  → move right</source><translation>خرک: ← حرکت به چپ  → حرکت به راست</translation></message>
+    <message><source>Dots:</source><translation>نقطه‌ها:</translation></message>
+    <message><source>Shahed</source><translation>شاهد</translation></message>
+    <message><source>Ist / Tonic</source><translation>ایست / پایه</translation></message>
+    <message><source>Moteghayer</source><translation>متغیر</translation></message>
+    <message><source>✓ In tune</source><translation>✓ کوک دقیق</translation></message>
     <message><source>High (left of bridge)</source><translation>پشت خرک (اوج)</translation></message>
     <message><source>Middle (white steel)</source><translation>سیم‌های سفید (میانی)</translation></message>
     <message><source>Low (yellow brass)</source><translation>سیم‌های زرد (بم)</translation></message>
+    <message><source>Bridge %1: octave accurate (%2 ¢)</source><translation>خرک %1: اکتاو دقیق است (%2 سنت)</translation></message>
+    <message><source>Bridge %1: move RIGHT (toward center) — high is sharp (+%2 ¢)</source><translation>خرک %1: به راست (سمت وسط) حرکت دهید — پشت خرک زیر است (+%2 سنت)</translation></message>
+    <message><source>Bridge %1: move LEFT (toward edge) — high is flat (%2 ¢)</source><translation>خرک %1: به چپ (سمت لبه) حرکت دهید — پشت خرک بم است (%2 سنت)</translation></message>
+    <message><source>Bridge %1: strike Middle and High to check placement</source><translation>خرک %1: برای بررسی محل خرک، سیم سفید و پشت خرک را بزنید</translation></message>
     <message><source>Click any position to lock the target. High notes share the Middle string.</source><translation>برای قفل کردن نت هدف، روی هر خرک کلیک کنید. پشت خرک با سیم سفید مشترک است.</translation></message>
 </context>
 <context>

@@ -91,6 +91,8 @@ void SanturModel::rebuild(const Tuning& tuning,
 
     beginResetModel();
     items_.clear();
+    bridgeStatus_.fill(0);
+    bridgeErrorCents_.fill(0.0);
     const auto& positions = tuning.layout().positions();
     items_.reserve(static_cast<int>(positions.size()));
 
@@ -122,6 +124,7 @@ void SanturModel::rebuild(const Tuning& tuning,
         items_.append(std::move(it));
     }
     endResetModel();
+    emit bridgeStatusChanged();
 }
 
 void SanturModel::updateStatus(const QString& posId, int status, double cents) {
@@ -146,6 +149,29 @@ void SanturModel::clearStatuses() {
     if (!items_.isEmpty()) {
         emit dataChanged(index(0), index(items_.size() - 1), {StatusRole, LastCentsRole});
     }
+    bridgeStatus_.fill(0);
+    bridgeErrorCents_.fill(0.0);
+    emit bridgeStatusChanged();
+}
+
+void SanturModel::setBridgeStatus(int course, int adviceCode, double errorCents) {
+    if (course < 1 || course > 9) return;
+    const auto idx = static_cast<size_t>(course);
+    if (bridgeStatus_[idx] != adviceCode || qAbs(bridgeErrorCents_[idx] - errorCents) > 0.1) {
+        bridgeStatus_[idx] = adviceCode;
+        bridgeErrorCents_[idx] = errorCents;
+        emit bridgeStatusChanged();
+    }
+}
+
+int SanturModel::bridgeAdviceForCourse(int course) const {
+    if (course < 1 || course > 9) return 0;
+    return bridgeStatus_[static_cast<size_t>(course)];
+}
+
+double SanturModel::bridgeErrorForCourse(int course) const {
+    if (course < 1 || course > 9) return 0.0;
+    return bridgeErrorCents_[static_cast<size_t>(course)];
 }
 
 void SanturModel::setActiveCandidates(const QSet<QString>& ids) {

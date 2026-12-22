@@ -684,6 +684,30 @@ void TunerController::onReadingReady(const kook::Reading& r) {
         for (const auto& qid : activeIds) {
             santurModel_.updateStatus(qid, tuningState_, r.cents);
         }
+
+        // Track middle-register frequencies and compute bridge placement advice in all modes
+        if (!matchedPosId_.isEmpty()) {
+            const QChar regChar = matchedPosId_.at(0);
+            bool okNum = false;
+            const int courseNum = matchedPosId_.mid(1).toInt(&okNum);
+            if (okNum && courseNum >= 1 && courseNum <= 9) {
+                if (regChar == QLatin1Char('M') && (!isAmbiguous_ || lockedPosId_ == matchedPosId_)) {
+                    if (std::fabs(r.cents) <= 15.0 || measuredMidHz_[static_cast<size_t>(courseNum)] < 10.0) {
+                        measuredMidHz_[static_cast<size_t>(courseNum)] = r.freq;
+                    }
+                } else if (regChar == QLatin1Char('H')) {
+                    double midHz = measuredMidHz_[static_cast<size_t>(courseNum)];
+                    if (midHz < 10.0) {
+                        midHz = currentTuning_.targetFrequency("M" + std::to_string(courseNum),
+                                                               settings_->a4Hz(), settings_->koronCents());
+                    }
+                    const auto check = kook::TunerEngine::checkBridgePlacement(midHz, r.freq, 4.0);
+                    santurModel_.setBridgeStatus(courseNum,
+                                                 static_cast<int>(check.advice),
+                                                 check.octaveErrorCents);
+                }
+            }
+        }
     }
 
     if (activeMode_ == 1) {

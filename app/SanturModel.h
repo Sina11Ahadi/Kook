@@ -9,6 +9,8 @@
 #include <QString>
 #include <QVector>
 
+#include <array>
+
 class SanturModel : public QAbstractListModel {
     Q_OBJECT
 public:
@@ -64,9 +66,17 @@ public:
     void clearStatuses();
     void setActiveCandidates(const QSet<QString>& ids);
     void setLockedPosition(const QString& posId);
+    void setBridgeStatus(int course, int adviceCode, double errorCents);
+    Q_INVOKABLE int bridgeAdviceForCourse(int course) const;
+    Q_INVOKABLE double bridgeErrorForCourse(int course) const;
     QString notePlainFor(const QString& posId) const;
     double targetFreqFor(const QString& posId) const;
 
+signals:
+    void bridgeStatusChanged();
+
 private:
     QVector<Item> items_;
+    std::array<int, 10> bridgeStatus_{};
+    std::array<double, 10> bridgeErrorCents_{};
 };

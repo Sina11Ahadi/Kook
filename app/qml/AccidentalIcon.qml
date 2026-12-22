@@ -6,7 +6,7 @@ Item {
     property color strokeColor: "#EAECEF"
     property bool showNatural: false
 
-    implicitWidth: accKey === "natural" && !showNatural ? 0 : Math.round(height * 0.62)
+    implicitWidth: (accKey === "natural" && !showNatural) ? 0 : Math.max(8, Math.round(height * 0.62))
     implicitHeight: 28
     visible: accKey !== "natural" || showNatural
 
@@ -48,14 +48,18 @@ Item {
                 drawFlat(w * 0.14);
                 drawFlat(w * 0.50);
             } else if (root.accKey === "koron") {
-                // Persian koron: vertical stem with hollow right-pointing triangle flag near top
-                var sx = w * 0.30;
+                // Vaziri koron: tall vertical stem with crisp hollow right-pointing triangle pennant
+                var sx = w * 0.26;
                 ctx.beginPath();
-                ctx.moveTo(sx, h * 0.12);
+                ctx.moveTo(sx, h * 0.08);
                 ctx.lineTo(sx, h * 0.88);
-                ctx.moveTo(sx, h * 0.20);
-                ctx.lineTo(w * 0.82, h * 0.34);
-                ctx.lineTo(sx, h * 0.48);
+                ctx.stroke();
+
+                ctx.beginPath();
+                ctx.moveTo(sx, h * 0.11);
+                ctx.lineTo(w * 0.86, h * 0.26);
+                ctx.lineTo(sx, h * 0.41);
+                ctx.closePath();
                 ctx.stroke();
             } else if (root.accKey === "natural") {
                 ctx.beginPath();
@@ -67,7 +71,7 @@ Item {
                 ctx.lineTo(w * 0.30, h * 0.44);
                 ctx.stroke();
             } else if (root.accKey === "sori") {
-                // Persian sori: '>' chevron crossed by a vertical bar
+                // Vaziri sori: '>' chevron crossed by a vertical bar
                 ctx.beginPath();
                 ctx.moveTo(w * 0.18, h * 0.30);
                 ctx.lineTo(w * 0.82, h * 0.50);

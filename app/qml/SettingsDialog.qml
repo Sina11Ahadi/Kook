@@ -8,8 +8,10 @@ Dialog {
     title: qsTr("Settings")
     modal: true
     anchors.centerIn: Overlay.overlay
-    width: Math.min(480, parent ? parent.width - 32 : 480)
+    width: Math.min(500, parent ? parent.width - 32 : 500)
     standardButtons: Dialog.Close
+
+    readonly property var deviceItems: TunerController.audioInput.inputDevices
 
     ColumnLayout {
         width: parent.width
@@ -20,7 +22,7 @@ Dialog {
             Layout.fillWidth: true
             Text { text: qsTr("Language"); Layout.fillWidth: true; color: "#EAECEF" }
             ComboBox {
-                Layout.preferredWidth: 180
+                Layout.preferredWidth: 190
                 model: ["English", "فارسی"]
                 currentIndex: AppSettings.isPersian ? 1 : 0
                 onActivated: function(idx) {
@@ -34,7 +36,7 @@ Dialog {
             Layout.fillWidth: true
             Text { text: qsTr("Note names"); Layout.fillWidth: true; color: "#EAECEF" }
             ComboBox {
-                Layout.preferredWidth: 180
+                Layout.preferredWidth: 190
                 model: [qsTr("Solfège (Do Re Mi)"), qsTr("Letters (C D E)")]
                 currentIndex: AppSettings.noteScheme
                 onActivated: function(idx) { AppSettings.noteScheme = idx; }
@@ -98,24 +100,23 @@ Dialog {
             ComboBox {
                 id: devCombo
                 Layout.preferredWidth: 230
-                textRole: "description"
-                valueRole: "id"
-                model: TunerController.audioInput.inputDevices
+                model: root.deviceItems.map(function(it) { return it.description; })
                 onActivated: function(idx) {
-                    var item = model[idx];
-                    if (item) AppSettings.audioDeviceId = item.id;
+                    if (idx >= 0 && idx < root.deviceItems.length) {
+                        AppSettings.audioDeviceId = root.deviceItems[idx].id;
+                    }
                 }
                 Component.onCompleted: syncDev()
                 onModelChanged: syncDev()
                 function syncDev() {
                     var target = AppSettings.audioDeviceId;
-                    for (var i = 0; i < model.length; ++i) {
-                        if (model[i].id === target) {
+                    for (var i = 0; i < root.deviceItems.length; ++i) {
+                        if (root.deviceItems[i].id === target) {
                             currentIndex = i;
                             return;
                         }
                     }
-                    if (model.length > 0) currentIndex = 0;
+                    if (root.deviceItems.length > 0) currentIndex = 0;
                 }
             }
         }

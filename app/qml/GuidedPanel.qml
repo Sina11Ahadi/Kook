@@ -9,9 +9,14 @@ Rectangle {
     color: "#1C1E26"
     border.color: "#384152"
     border.width: 1
+    implicitHeight: innerCol.implicitHeight + 28
+    clip: true
 
     ColumnLayout {
-        anchors.fill: parent
+        id: innerCol
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.top: parent.top
         anchors.margins: 14
         spacing: 10
 
@@ -29,16 +34,46 @@ Rectangle {
             }
 
             Text {
+                Layout.fillWidth: true
+                elide: Text.ElideRight
                 text: TunerController.guidedPhaseLabel
                 color: "#9AA3B2"
                 font.pixelSize: 12
             }
 
-            Item { Layout.fillWidth: true }
-
-            Button { text: qsTr("Prev"); onClicked: TunerController.guidedPrev() }
-            Button { text: qsTr("Next"); onClicked: TunerController.guidedNext() }
-            Button { text: qsTr("Restart"); flat: true; onClicked: TunerController.guidedRestart() }
+            Row {
+                spacing: 6
+                Rectangle {
+                    implicitWidth: prevLbl.implicitWidth + 22
+                    implicitHeight: 32
+                    radius: 7
+                    color: prevArea.containsMouse ? "#2E3342" : "#222632"
+                    border.color: "#363C4E"
+                    border.width: 1
+                    Text { id: prevLbl; anchors.centerIn: parent; text: qsTr("Prev"); color: "#EAECEF"; font.pixelSize: 12 }
+                    MouseArea { id: prevArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: TunerController.guidedPrev() }
+                }
+                Rectangle {
+                    implicitWidth: nextLbl.implicitWidth + 22
+                    implicitHeight: 32
+                    radius: 7
+                    color: nextArea.containsMouse ? "#3C311E" : "#2D2518"
+                    border.color: "#D4A359"
+                    border.width: 1
+                    Text { id: nextLbl; anchors.centerIn: parent; text: qsTr("Next"); color: "#F5C469"; font.pixelSize: 12; font.bold: true }
+                    MouseArea { id: nextArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: TunerController.guidedNext() }
+                }
+                Rectangle {
+                    implicitWidth: restartLbl.implicitWidth + 22
+                    implicitHeight: 32
+                    radius: 7
+                    color: restartArea.containsMouse ? "#2E3342" : "transparent"
+                    border.color: "#363C4E"
+                    border.width: 1
+                    Text { id: restartLbl; anchors.centerIn: parent; text: qsTr("Restart"); color: "#9AA3B2"; font.pixelSize: 12 }
+                    MouseArea { id: restartArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: TunerController.guidedRestart() }
+                }
+            }
         }
 
         RowLayout {
@@ -50,18 +85,19 @@ Rectangle {
                 color: "#252936"
                 border.color: "#D4A359"
                 border.width: 1
-                Layout.preferredHeight: 50
-                Layout.preferredWidth: targetRow.implicitWidth + 24
+                Layout.preferredHeight: 52
+                Layout.preferredWidth: Math.max(120, targetRow.implicitWidth + 28)
 
-                RowLayout {
+                Row {
                     id: targetRow
                     anchors.centerIn: parent
-                    spacing: 10
+                    spacing: 12
                     Text {
                         text: TunerController.guidedPosLabel
                         color: "#F2F4F8"
                         font.pixelSize: 15
                         font.bold: true
+                        anchors.verticalCenter: parent.verticalCenter
                     }
                     NoteLabel {
                         noteBase: TunerController.guidedNoteBase
@@ -70,13 +106,14 @@ Rectangle {
                         showOctave: true
                         pixelSize: 22
                         textColor: "#D4A359"
+                        anchors.verticalCenter: parent.verticalCenter
                     }
                 }
             }
 
             ColumnLayout {
                 Layout.fillWidth: true
-                spacing: 4
+                spacing: 6
 
                 ProgressBar {
                     Layout.fillWidth: true

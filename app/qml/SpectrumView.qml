@@ -11,8 +11,8 @@ Rectangle {
     color: "#1C1E26"
     border.color: "#2A2D39"
     border.width: 1
-
-    Layout.preferredHeight: expanded ? 185 : 42
+    implicitHeight: expanded ? 185 : 46
+    clip: true
 
     ColumnLayout {
         anchors.fill: parent
@@ -29,15 +29,34 @@ Rectangle {
             }
             Text {
                 visible: root.expanded
+                Layout.fillWidth: true
+                elide: Text.ElideRight
                 text: qsTr("— gold dashed lines = target harmonics")
                 color: "#8C96A8"
                 font.pixelSize: 11
             }
             Item { Layout.fillWidth: true }
-            ToolButton {
-                text: root.expanded ? qsTr("Hide") : qsTr("Show")
-                onClicked: root.expanded = !root.expanded
-                font.pixelSize: 12
+            Rectangle {
+                implicitWidth: toggleLbl.implicitWidth + 20
+                implicitHeight: 26
+                radius: 6
+                color: toggleArea.containsMouse ? "#2B3040" : "#222632"
+                border.color: "#32384A"
+                border.width: 1
+                Text {
+                    id: toggleLbl
+                    anchors.centerIn: parent
+                    text: root.expanded ? qsTr("Hide") : qsTr("Show")
+                    color: "#C7CEDB"
+                    font.pixelSize: 11
+                }
+                MouseArea {
+                    id: toggleArea
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: root.expanded = !root.expanded
+                }
             }
         }
 

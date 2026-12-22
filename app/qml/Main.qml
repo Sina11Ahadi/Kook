@@ -6,10 +6,10 @@ import Kook.Backend 1.0
 ApplicationWindow {
     id: win
     visible: true
-    width: 1180
-    height: 790
-    minimumWidth: 640
-    minimumHeight: 560
+    width: 1220
+    height: 860
+    minimumWidth: 680
+    minimumHeight: 580
     title: qsTr("Kook — Santur Tuner")
     color: "#121318"
 
@@ -17,12 +17,13 @@ ApplicationWindow {
     LayoutMirroring.enabled: AppSettings.isPersian
     LayoutMirroring.childrenInherit: true
 
-    readonly property bool isWide: width >= 960
+    readonly property bool isWide: width >= 980
 
     SettingsDialog { id: settingsDialog }
 
     header: ToolBar {
         id: topBar
+        implicitHeight: 58
         background: Rectangle {
             color: "#181A22"
             Rectangle {
@@ -35,19 +36,19 @@ ApplicationWindow {
 
         RowLayout {
             anchors.fill: parent
-            anchors.leftMargin: 14
-            anchors.rightMargin: 14
-            spacing: 10
+            anchors.leftMargin: 16
+            anchors.rightMargin: 16
+            spacing: 12
 
             Image {
                 source: "qrc:/qt/qml/Kook/assets/icon/kook.svg"
-                sourceSize.width: 28
-                sourceSize.height: 28
-                Layout.preferredWidth: 28
-                Layout.preferredHeight: 28
+                sourceSize.width: 30
+                sourceSize.height: 30
+                Layout.preferredWidth: 30
+                Layout.preferredHeight: 30
             }
 
-            ColumnLayout {
+            Column {
                 spacing: 0
                 Text {
                     text: qsTr("Kook")
@@ -64,52 +65,145 @@ ApplicationWindow {
 
             Item { Layout.fillWidth: true }
 
-            // Mode selector
-            TabBar {
-                id: modeBar
-                background: Rectangle { color: "transparent" }
-                currentIndex: TunerController.activeMode
-                onCurrentIndexChanged: TunerController.activeMode = currentIndex
+            // Crisp non-truncating segmented pill switcher
+            Rectangle {
+                radius: 10
+                color: "#12141C"
+                border.color: "#2A2D39"
+                border.width: 1
+                implicitHeight: 38
+                implicitWidth: segRow.implicitWidth + 8
 
-                TabButton { text: qsTr("Free") }
-                TabButton { text: qsTr("Guided") }
-                TabButton { text: qsTr("Retune") }
+                Row {
+                    id: segRow
+                    anchors.centerIn: parent
+                    spacing: 4
+
+                    Repeater {
+                        model: [qsTr("Free Tuning"), qsTr("Guided Tuning"), qsTr("Retune Diff")]
+                        delegate: Rectangle {
+                            required property int index
+                            required property string modelData
+                            readonly property bool selected: TunerController.activeMode === index
+
+                            height: 30
+                            width: segLbl.implicitWidth + 28
+                            radius: 7
+                            color: selected ? "#2D2518" : (segArea.containsMouse ? "#1E222D" : "transparent")
+                            border.width: selected ? 1 : 0
+                            border.color: "#D4A359"
+
+                            Text {
+                                id: segLbl
+                                anchors.centerIn: parent
+                                text: modelData
+                                color: selected ? "#F5C469" : "#A4AEBF"
+                                font.pixelSize: 13
+                                font.bold: selected
+                            }
+
+                            MouseArea {
+                                id: segArea
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: TunerController.activeMode = index
+                            }
+                        }
+                    }
+                }
             }
 
             Item { Layout.fillWidth: true }
 
-            // Quick note scheme toggle
-            Button {
-                text: AppSettings.noteScheme === 0 ? "Do-Re-Mi" : "C-D-E"
-                flat: true
-                onClicked: AppSettings.noteScheme = (AppSettings.noteScheme === 0 ? 1 : 0)
+            // Quick note scheme pill button
+            Rectangle {
+                implicitWidth: schemeLbl.implicitWidth + 22
+                implicitHeight: 34
+                radius: 8
+                color: schemeArea.containsMouse ? "#2B3040" : "#222632"
+                border.color: "#32384A"
+                border.width: 1
+                Text {
+                    id: schemeLbl
+                    anchors.centerIn: parent
+                    text: AppSettings.noteScheme === 0 ? "Do-Re-Mi" : "C-D-E"
+                    color: "#EAECEF"
+                    font.pixelSize: 12
+                }
+                MouseArea {
+                    id: schemeArea
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: AppSettings.noteScheme = (AppSettings.noteScheme === 0 ? 1 : 0)
+                }
             }
 
-            // Quick language toggle
-            Button {
-                text: AppSettings.isPersian ? "EN" : "فا"
-                flat: true
-                onClicked: AppSettings.language = AppSettings.isPersian ? "en" : "fa"
+            // Quick language pill button (full label, never clipped)
+            Rectangle {
+                implicitWidth: langLbl.implicitWidth + 22
+                implicitHeight: 34
+                radius: 8
+                color: langArea.containsMouse ? "#2B3040" : "#222632"
+                border.color: "#32384A"
+                border.width: 1
+                Text {
+                    id: langLbl
+                    anchors.centerIn: parent
+                    text: AppSettings.isPersian ? "English" : "فارسی"
+                    color: "#EAECEF"
+                    font.pixelSize: 12
+                }
+                MouseArea {
+                    id: langArea
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: AppSettings.language = AppSettings.isPersian ? "en" : "fa"
+                }
             }
 
-            // Settings button
-            ToolButton {
-                text: "⚙"
-                font.pixelSize: 18
-                onClicked: settingsDialog.open()
+            // Settings pill button
+            Rectangle {
+                implicitWidth: gearLbl.implicitWidth + 22
+                implicitHeight: 34
+                radius: 8
+                color: gearArea.containsMouse ? "#2B3040" : "#222632"
+                border.color: "#32384A"
+                border.width: 1
+                Text {
+                    id: gearLbl
+                    anchors.centerIn: parent
+                    text: "⚙ " + qsTr("Settings")
+                    color: "#EAECEF"
+                    font.pixelSize: 12
+                }
+                MouseArea {
+                    id: gearArea
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: settingsDialog.open()
+                }
             }
         }
     }
 
-    ScrollView {
+    Flickable {
+        id: pageFlick
         anchors.fill: parent
-        contentWidth: availableWidth
+        contentWidth: width
+        contentHeight: mainCol.implicitHeight + 28
         clip: true
+        boundsBehavior: Flickable.StopAtBounds
+        ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
 
         ColumnLayout {
-            width: parent.width - 28
+            id: mainCol
             x: 14
-            y: 12
+            y: 14
+            width: pageFlick.width - 28
             spacing: 12
 
             // Audio error banner if no microphone or stream failed
@@ -152,23 +246,26 @@ ApplicationWindow {
 
             // Main workspace (adaptive wide side-by-side vs narrow stacked)
             GridLayout {
+                id: workGrid
                 Layout.fillWidth: true
                 columns: win.isWide ? 2 : 1
                 columnSpacing: 12
                 rowSpacing: 12
 
                 TunerGauge {
+                    id: gaugeCard
                     Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    Layout.preferredWidth: win.isWide ? 440 : -1
-                    Layout.minimumHeight: 410
+                    Layout.fillHeight: win.isWide
+                    Layout.preferredWidth: win.isWide ? 460 : -1
+                    Layout.minimumHeight: gaugeCard.implicitHeight
                 }
 
                 SanturMap {
+                    id: mapCard
                     Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    Layout.preferredWidth: win.isWide ? 680 : -1
-                    Layout.minimumHeight: 410
+                    Layout.fillHeight: win.isWide
+                    Layout.preferredWidth: win.isWide ? 700 : -1
+                    Layout.minimumHeight: mapCard.implicitHeight
                 }
             }
 
@@ -176,8 +273,6 @@ ApplicationWindow {
             SpectrumView {
                 Layout.fillWidth: true
             }
-
-            Item { Layout.preferredHeight: 8 }
         }
     }
 }

@@ -9,12 +9,19 @@ Rectangle {
     color: "#1C1E26"
     border.color: "#2A2D39"
     border.width: 1
+    implicitHeight: mapCol.implicitHeight + 32
+    clip: true
 
     // Keep physical santur layout (left = high/middle steel bridges, right = low brass bridges)
+    // and inherit to all children so ←/→ bridge directions always match the real instrument.
     LayoutMirroring.enabled: false
+    LayoutMirroring.childrenInherit: true
 
     ColumnLayout {
-        anchors.fill: parent
+        id: mapCol
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.top: parent.top
         anchors.margins: 16
         spacing: 10
 
@@ -31,7 +38,7 @@ Rectangle {
 
             Item { Layout.fillWidth: true }
 
-            // Legend chips
+            // Tuning status chips
             Row {
                 spacing: 10
                 Repeater {
@@ -49,10 +56,65 @@ Rectangle {
             }
         }
 
+        // Complete guide bar explaining tuning arrows, left/right bridge movement, and modal role dots
+        Rectangle {
+            Layout.fillWidth: true
+            implicitHeight: guideCol.implicitHeight + 14
+            radius: 9
+            color: "#15171E"
+            border.color: "#262A36"
+            border.width: 1
+
+            ColumnLayout {
+                id: guideCol
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.margins: 7
+                spacing: 4
+
+                Flow {
+                    Layout.fillWidth: true
+                    spacing: 14
+
+                    Row {
+                        spacing: 4
+                        Rectangle { width: 7; height: 7; radius: 3.5; color: "#2ECC71"; anchors.verticalCenter: parent.verticalCenter }
+                        Text { text: qsTr("✓ In tune (±3¢)"); color: "#AEB7C6"; font.pixelSize: 11 }
+                    }
+                    Text { text: qsTr("↑ Flat (tighten)  ↓ Sharp (loosen)"); color: "#F5C469"; font.pixelSize: 11 }
+                    Text { text: qsTr("Bridge: ← move left  → move right"); color: "#CFD8DC"; font.pixelSize: 11 }
+                }
+
+                Flow {
+                    visible: TunerController.familyIndex !== 2
+                    Layout.fillWidth: true
+                    spacing: 14
+
+                    Text { text: qsTr("Dots:"); color: "#7D8698"; font.pixelSize: 11; font.bold: true }
+                    Row {
+                        spacing: 4
+                        Rectangle { width: 8; height: 8; radius: 4; color: "#D4A359"; anchors.verticalCenter: parent.verticalCenter }
+                        Text { text: qsTr("Shahed"); color: "#D4A359"; font.pixelSize: 11 }
+                    }
+                    Row {
+                        spacing: 4
+                        Rectangle { width: 8; height: 8; radius: 4; color: "#4FC3F7"; anchors.verticalCenter: parent.verticalCenter }
+                        Text { text: qsTr("Ist / Tonic"); color: "#4FC3F7"; font.pixelSize: 11 }
+                    }
+                    Row {
+                        spacing: 4
+                        Rectangle { width: 8; height: 8; radius: 4; color: "#CE93D8"; anchors.verticalCenter: parent.verticalCenter }
+                        Text { text: qsTr("Moteghayer"); color: "#CE93D8"; font.pixelSize: 11 }
+                    }
+                }
+            }
+        }
+
         // Column headers matching physical instrument registers
         RowLayout {
             Layout.fillWidth: true
-            spacing: 8
+            spacing: 6
 
             Text {
                 Layout.fillWidth: true
@@ -61,6 +123,14 @@ Rectangle {
                 text: qsTr("High (left of bridge)")
                 color: "#90A4AE"
                 font.pixelSize: 11
+                font.bold: true
+            }
+            Text {
+                Layout.preferredWidth: 26
+                horizontalAlignment: Text.AlignHCenter
+                text: "↔"
+                color: "#8D6E45"
+                font.pixelSize: 12
                 font.bold: true
             }
             Text {
@@ -82,13 +152,13 @@ Rectangle {
                 font.pixelSize: 11
                 font.bold: true
             }
+            Item { Layout.preferredWidth: 6 }
         }
 
         // Trapezoid frame wrapping the 9 courses
         Item {
             Layout.fillWidth: true
-            Layout.fillHeight: true
-            Layout.minimumHeight: 360
+            implicitHeight: coursesCol.implicitHeight + 20
 
             Canvas {
                 anchors.fill: parent
@@ -99,9 +169,8 @@ Rectangle {
                     ctx.reset();
                     var w = width;
                     var h = height;
-                    var inset = AppSettings.lowAtBottom ? Math.min(28, w * 0.05) : 0;
-                    var topInset = AppSettings.lowAtBottom ? Math.min(28, w * 0.05) : 0;
-                    var botInset = AppSettings.lowAtBottom ? 0 : Math.min(28, w * 0.05);
+                    var topInset = AppSettings.lowAtBottom ? Math.min(20, w * 0.03) : 0;
+                    var botInset = AppSettings.lowAtBottom ? 0 : Math.min(20, w * 0.03);
 
                     ctx.beginPath();
                     ctx.moveTo(topInset, 2);
@@ -118,9 +187,12 @@ Rectangle {
             }
 
             ColumnLayout {
-                anchors.fill: parent
+                id: coursesCol
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.top: parent.top
                 anchors.margins: 10
-                spacing: 6
+                spacing: 5
 
                 Repeater {
                     model: 9
@@ -128,10 +200,10 @@ Rectangle {
                         id: courseRow
                         readonly property int courseNum: AppSettings.lowAtBottom ? (9 - index) : (index + 1)
                         Layout.fillWidth: true
-                        Layout.fillHeight: true
+                        Layout.preferredHeight: 38
                         spacing: 6
 
-                        // Helper to find item index in SanturModel: L=0..8, M=9..17, H=18..26
+                        // High register (left of left bridge): modelIndex 18..26
                         SanturCell {
                             Layout.fillWidth: true
                             Layout.fillHeight: true
@@ -141,16 +213,76 @@ Rectangle {
                             isHigh: true
                         }
 
-                        // Subtle marker representing the left movable bridge separating High and Middle
+                        // Movable left bridge (kharak) badge showing ← / → / ✓ bridge placement advice
                         Rectangle {
-                            Layout.preferredWidth: 4
+                            id: bridgeBadge
+                            readonly property int advice: (bridgeTracker.rev >= 0)
+                                                          ? TunerController.santurModel.bridgeAdviceForCourse(courseRow.courseNum)
+                                                          : 0
+                            readonly property double errCents: (bridgeTracker.rev >= 0)
+                                                               ? TunerController.santurModel.bridgeErrorForCourse(courseRow.courseNum)
+                                                               : 0.0
+                            Layout.preferredWidth: 26
                             Layout.fillHeight: true
-                            Layout.topMargin: 3
-                            Layout.bottomMargin: 3
-                            radius: 2
-                            color: "#8D6E45"
+                            Layout.topMargin: 2
+                            Layout.bottomMargin: 2
+                            radius: 5
+                            color: advice === 1 ? "#1E4631"
+                                 : (advice === 2 || advice === 3) ? "#4A3516"
+                                 : "#362B1F"
+                            border.width: 1
+                            border.color: advice === 1 ? "#2ECC71"
+                                        : (advice === 2 || advice === 3) ? "#F39C12"
+                                        : "#755C3B"
+
+                            Rectangle {
+                                visible: bridgeBadge.advice === 0
+                                width: 2
+                                height: parent.height - 8
+                                radius: 1
+                                anchors.centerIn: parent
+                                color: "#8D6E45"
+                            }
+
+                            Text {
+                                visible: bridgeBadge.advice !== 0
+                                anchors.centerIn: parent
+                                text: bridgeBadge.advice === 1 ? "✓"
+                                    : (bridgeBadge.advice === 2 ? "→" : "←")
+                                color: bridgeBadge.advice === 1 ? "#2ECC71" : "#F5C469"
+                                font.pixelSize: 13
+                                font.bold: true
+                            }
+
+                            MouseArea {
+                                id: bridgeHover
+                                anchors.fill: parent
+                                hoverEnabled: true
+                            }
+
+                            ToolTip.visible: bridgeHover.containsMouse
+                            ToolTip.delay: 300
+                            ToolTip.text: {
+                                if (bridgeBadge.advice === 1) {
+                                    return qsTr("Bridge %1: octave accurate (%2 ¢)")
+                                        .arg(courseRow.courseNum)
+                                        .arg((bridgeBadge.errCents >= 0 ? "+" : "") + bridgeBadge.errCents.toFixed(1));
+                                }
+                                if (bridgeBadge.advice === 2) {
+                                    return qsTr("Bridge %1: move RIGHT (toward center) — high is sharp (+%2 ¢)")
+                                        .arg(courseRow.courseNum)
+                                        .arg(bridgeBadge.errCents.toFixed(1));
+                                }
+                                if (bridgeBadge.advice === 3) {
+                                    return qsTr("Bridge %1: move LEFT (toward edge) — high is flat (%2 ¢)")
+                                        .arg(courseRow.courseNum)
+                                        .arg(bridgeBadge.errCents.toFixed(1));
+                                }
+                                return qsTr("Bridge %1: strike Middle and High to check placement").arg(courseRow.courseNum);
+                            }
                         }
 
+                        // Middle register (white steel): modelIndex 9..17
                         SanturCell {
                             Layout.fillWidth: true
                             Layout.fillHeight: true
@@ -162,7 +294,7 @@ Rectangle {
 
                         // Center gap with course number
                         Text {
-                            Layout.preferredWidth: 16
+                            Layout.preferredWidth: 18
                             horizontalAlignment: Text.AlignHCenter
                             text: courseRow.courseNum
                             color: "#8C96A8"
@@ -170,6 +302,7 @@ Rectangle {
                             font.bold: true
                         }
 
+                        // Low register (yellow brass): modelIndex 0..8
                         SanturCell {
                             Layout.fillWidth: true
                             Layout.fillHeight: true
@@ -181,11 +314,11 @@ Rectangle {
 
                         // Right bridge marker
                         Rectangle {
-                            Layout.preferredWidth: 4
+                            Layout.preferredWidth: 6
                             Layout.fillHeight: true
-                            Layout.topMargin: 3
-                            Layout.bottomMargin: 3
-                            radius: 2
+                            Layout.topMargin: 2
+                            Layout.bottomMargin: 2
+                            radius: 3
                             color: "#B58B47"
                         }
                     }
@@ -196,6 +329,7 @@ Rectangle {
         Text {
             Layout.fillWidth: true
             horizontalAlignment: Text.AlignHCenter
+            wrapMode: Text.WordWrap
             text: qsTr("Click any position to lock the target. High notes share the Middle string.")
             color: "#7D8698"
             font.pixelSize: 11
@@ -208,7 +342,6 @@ Rectangle {
         property bool isBrass: false
         property bool isHigh: false
 
-        // Read directly from Repeater bridge (re-evaluates on count change or model reset)
         readonly property var rowObj: (bridgeTracker.rev >= 0 && repeaterBridge.count > modelIndex)
                                       ? repeaterBridge.itemAt(modelIndex) : null
         readonly property string posId: rowObj ? rowObj.posId : ""
@@ -216,6 +349,7 @@ Rectangle {
         readonly property string accKey: rowObj ? rowObj.accKey : "natural"
         readonly property int octave: rowObj ? rowObj.octave : 4
         readonly property int status: rowObj ? rowObj.status : 0
+        readonly property double lastCents: rowObj ? rowObj.lastCents : 0.0
         readonly property bool isActive: rowObj ? rowObj.isActive : false
         readonly property bool isLocked: rowObj ? rowObj.isLocked : false
         readonly property string roleTag: rowObj ? rowObj.roleTag : ""
@@ -238,12 +372,12 @@ Rectangle {
             return isBrass ? "#5C492B" : "#373D4F";
         }
 
-        // Role badge dot (Shahed = gold, Ist = cyan, Moteghayer = purple)
+        // Modal role badge dot (Shahed = gold, Ist = cyan, Moteghayer = purple)
         Rectangle {
             visible: cell.roleTag !== ""
-            width: 6
-            height: 6
-            radius: 3
+            width: 7
+            height: 7
+            radius: 3.5
             anchors.top: parent.top
             anchors.right: parent.right
             anchors.margins: 4
@@ -255,7 +389,7 @@ Rectangle {
         Text {
             anchors.top: parent.top
             anchors.left: parent.left
-            anchors.margins: 3
+            anchors.margins: 4
             text: cell.posId
             color: "#768094"
             font.pixelSize: 9
@@ -271,14 +405,44 @@ Rectangle {
             pixelSize: 15
         }
 
+        // Tuning direction badge on tested cells (↑ flat / ↓ sharp / ✓ in tune)
+        Text {
+            visible: cell.status > 0
+            anchors.bottom: parent.bottom
+            anchors.right: parent.right
+            anchors.margins: 3
+            text: cell.status === 1 ? "✓" : (cell.lastCents < 0 ? "↑" : "↓")
+            color: cell.status === 1 ? "#2ECC71" : (cell.status === 2 ? "#F5C469" : "#FF7675")
+            font.pixelSize: 11
+            font.bold: true
+        }
+
         MouseArea {
+            id: cellArea
             anchors.fill: parent
+            hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
             onClicked: {
                 if (cell.posId !== "") {
                     TunerController.toggleLockPosition(cell.posId);
                 }
             }
+        }
+
+        ToolTip.visible: cellArea.containsMouse && cell.posId !== ""
+        ToolTip.delay: 350
+        ToolTip.text: {
+            var parts = [cell.posId + ": " + cell.noteBase + cell.octave];
+            if (cell.roleTag === "shahed") parts.push(qsTr("Shahed"));
+            else if (cell.roleTag === "ist") parts.push(qsTr("Ist / Tonic"));
+            else if (cell.roleTag === "moteghayer") parts.push(qsTr("Moteghayer"));
+
+            if (cell.status === 1) parts.push(qsTr("✓ In tune"));
+            else if (cell.status > 1) {
+                var c = (cell.lastCents >= 0 ? "+" : "") + cell.lastCents.toFixed(1) + " ¢";
+                parts.push(c + (cell.lastCents < 0 ? " ↑" : " ↓"));
+            }
+            return parts.join("  •  ");
         }
     }
 
@@ -290,6 +454,7 @@ Rectangle {
     Connections {
         target: TunerController.santurModel
         function onModelReset() { bridgeTracker.rev += 1; }
+        function onBridgeStatusChanged() { bridgeTracker.rev += 1; }
     }
 
     // Invisible bridge Repeater exposing SanturModel roles cleanly by index
@@ -304,6 +469,7 @@ Rectangle {
                 required property string accKey
                 required property int octave
                 required property int status
+                required property double lastCents
                 required property bool isActive
                 required property bool isLocked
                 required property string roleTag

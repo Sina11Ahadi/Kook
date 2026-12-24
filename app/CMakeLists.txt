@@ -66,6 +66,7 @@ endif()
 
 if(ANDROID)
     set_target_properties(kook PROPERTIES
+        QT_ANDROID_PACKAGE_NAME "io.github.sina11ahadi.kook"
         QT_ANDROID_PACKAGE_SOURCE_DIR "${CMAKE_SOURCE_DIR}/packaging/android"
         QT_ANDROID_TARGET_SDK_VERSION 34
         QT_ANDROID_MIN_SDK_VERSION 26

@@ -171,6 +171,7 @@ public:
     Q_INVOKABLE void clearGuidedCheckpoint();
     Q_INVOKABLE void clearStatuses();
     Q_INVOKABLE void startAudio();
+    Q_INVOKABLE void retryAudioPermission();
 
 signals:
     void presetSelectionChanged();

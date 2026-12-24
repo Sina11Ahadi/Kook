@@ -88,7 +88,11 @@ void TunerController::startAudio() {
     audioInput_.updateA4(settings_->a4Hz());
     audioInput_.updateKoronCents(settings_->koronCents());
     audioInput_.updateGateDb(settings_->gateDb());
-    audioInput_.start(settings_->audioDeviceId());
+    audioInput_.requestPermissionAndStart(settings_->audioDeviceId());
+}
+
+void TunerController::retryAudioPermission() {
+    audioInput_.requestPermissionAndStart(settings_->audioDeviceId());
 }
 
 void TunerController::setSpectrumItem(QObject* item) {

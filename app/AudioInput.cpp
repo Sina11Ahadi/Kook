@@ -1,6 +1,11 @@
 #include "AudioInput.h"
 
+#include <QCoreApplication>
 #include <QVariantMap>
+
+#if QT_VERSION >= QT_VERSION_CHECK(6, 5, 0)
+#include <QPermissions>
+#endif
 
 #include <algorithm>
 #include <cstring>
@@ -116,6 +121,43 @@ void AudioInput::setError(const QString& msg) {
     if (errorMessage_ == msg) return;
     errorMessage_ = msg;
     emit errorMessageChanged();
+}
+
+void AudioInput::setPermissionDenied(bool denied) {
+    if (permissionDenied_ == denied) return;
+    permissionDenied_ = denied;
+    emit permissionDeniedChanged();
+}
+
+void AudioInput::requestPermissionAndStart(const QString& deviceId) {
+    requestedDeviceId_ = deviceId;
+#if QT_VERSION >= QT_VERSION_CHECK(6, 5, 0)
+    QMicrophonePermission micPermission;
+    switch (QCoreApplication::instance()->checkPermission(micPermission)) {
+        case Qt::PermissionStatus::Undetermined:
+            QCoreApplication::instance()->requestPermission(
+                micPermission, this, [this, deviceId](const QPermission& permission) {
+                    if (permission.status() == Qt::PermissionStatus::Granted) {
+                        setPermissionDenied(false);
+                        start(deviceId);
+                    } else {
+                        setPermissionDenied(true);
+                        setError(tr("Microphone permission is required to tune your santur."));
+                    }
+                });
+            return;
+        case Qt::PermissionStatus::Denied:
+            setPermissionDenied(true);
+            setError(tr("Microphone permission denied. Tap Allow Mic or enable it in system settings."));
+            return;
+        case Qt::PermissionStatus::Granted:
+            setPermissionDenied(false);
+            break;
+    }
+#else
+    setPermissionDenied(false);
+#endif
+    start(deviceId);
 }
 
 void AudioInput::start(const QString& deviceId) {

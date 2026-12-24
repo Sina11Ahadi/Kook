@@ -15,6 +15,10 @@
 #include <QTimer>
 #include <QUrl>
 
+#ifdef Q_OS_ANDROID
+#include <QJniObject>
+#endif
+
 int main(int argc, char* argv[]) {
     qputenv("QT_QUICK_CONTROLS_MATERIAL_THEME", "Dark");
     qputenv("QT_QUICK_CONTROLS_MATERIAL_ACCENT", "#D4A359");
@@ -30,6 +34,8 @@ int main(int argc, char* argv[]) {
 
     QString screenshotPath;
     int initialMode = -1;
+    int winW = 0;
+    int winH = 0;
     const QStringList args = app.arguments();
     for (int i = 1; i < args.size(); ++i) {
         if (args[i] == QStringLiteral("--screenshot") && i + 1 < args.size()) {
@@ -38,6 +44,12 @@ int main(int argc, char* argv[]) {
             bool ok = false;
             const int m = args[++i].toInt(&ok);
             if (ok && m >= 0 && m <= 2) initialMode = m;
+        } else if (args[i] == QStringLiteral("--size") && i + 1 < args.size()) {
+            const QStringList dims = args[++i].split(QLatin1Char('x'));
+            if (dims.size() == 2) {
+                winW = dims[0].toInt();
+                winH = dims[1].toInt();
+            }
         }
     }
 
@@ -87,6 +99,29 @@ int main(int argc, char* argv[]) {
     if (initialMode >= 0) {
         tunerController.setActiveMode(initialMode);
     }
+
+    if (winW > 0 && winH > 0) {
+        for (QObject* obj : engine.rootObjects()) {
+            if (auto* win = qobject_cast<QQuickWindow*>(obj)) {
+                win->resize(winW, winH);
+                break;
+            }
+        }
+    }
+
+#ifdef Q_OS_ANDROID
+    // Keep the screen awake while tuning a santur on Android.
+    QNativeInterface::QAndroidApplication::runOnAndroidMainThread([]() {
+        QJniObject activity = QNativeInterface::QAndroidApplication::context();
+        if (activity.isValid()) {
+            QJniObject window = activity.callObjectMethod("getWindow", "()Landroid/view/Window;");
+            if (window.isValid()) {
+                constexpr jint FLAG_KEEP_SCREEN_ON = 128;
+                window.callMethod<void>("addFlags", "(I)V", FLAG_KEEP_SCREEN_ON);
+            }
+        }
+    });
+#endif
 
     if (!screenshotPath.isEmpty()) {
         QTimer::singleShot(450, &app, [&engine, &app, screenshotPath]() {

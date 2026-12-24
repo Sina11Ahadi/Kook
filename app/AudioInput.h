@@ -47,6 +47,7 @@ class AudioInput : public QObject {
     Q_OBJECT
     Q_PROPERTY(bool active READ active NOTIFY activeChanged)
     Q_PROPERTY(bool hasMicrophone READ hasMicrophone NOTIFY devicesChanged)
+    Q_PROPERTY(bool permissionDenied READ permissionDenied NOTIFY permissionDeniedChanged)
     Q_PROPERTY(QString errorMessage READ errorMessage NOTIFY errorMessageChanged)
     Q_PROPERTY(QVariantList inputDevices READ inputDevices NOTIFY devicesChanged)
     Q_PROPERTY(QString activeDeviceId READ activeDeviceId NOTIFY activeDeviceChanged)
@@ -57,11 +58,13 @@ public:
 
     bool active() const { return active_; }
     bool hasMicrophone() const { return !mediaDevices_->audioInputs().isEmpty(); }
+    bool permissionDenied() const { return permissionDenied_; }
     QString errorMessage() const { return errorMessage_; }
     QVariantList inputDevices() const;
     QString activeDeviceId() const { return activeDeviceId_; }
     double sampleRate() const { return format_.sampleRate() > 0 ? static_cast<double>(format_.sampleRate()) : 48000.0; }
 
+    Q_INVOKABLE void requestPermissionAndStart(const QString& deviceId = QString());
     void start(const QString& deviceId = QString());
     void stop();
 
@@ -75,6 +78,7 @@ public:
 signals:
     void activeChanged();
     void devicesChanged();
+    void permissionDeniedChanged();
     void errorMessageChanged();
     void activeDeviceChanged();
     void readingReady(const kook::Reading& reading);
@@ -98,6 +102,7 @@ private:
     QAudioDevice findDevice(const QString& deviceId) const;
     void convertToMonoFloat(const QByteArray& raw, QVector<float>& out) const;
     void setError(const QString& msg);
+    void setPermissionDenied(bool denied);
 
     QMediaDevices* mediaDevices_ = nullptr;
     QThread workerThread_;
@@ -108,6 +113,7 @@ private:
     QAudioFormat format_;
 
     bool active_ = false;
+    bool permissionDenied_ = false;
     QString activeDeviceId_;
     QString requestedDeviceId_;
     QString errorMessage_;

@@ -60,14 +60,30 @@ target_link_libraries(kook PRIVATE
     Qt6::Multimedia
 )
 
-include(GNUInstallDirs)
-install(TARGETS kook
-    RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
-    BUNDLE DESTINATION ${CMAKE_INSTALL_BINDIR}
-)
-install(FILES ${CMAKE_SOURCE_DIR}/packaging/linux/kook.desktop
-    DESTINATION ${CMAKE_INSTALL_DATADIR}/applications
-)
-install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/assets/icon/kook.svg
-    DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps
-)
+if(TARGET Qt6::Svg)
+    target_link_libraries(kook PRIVATE Qt6::Svg)
+endif()
+
+if(ANDROID)
+    set_target_properties(kook PROPERTIES
+        QT_ANDROID_PACKAGE_SOURCE_DIR "${CMAKE_SOURCE_DIR}/packaging/android"
+        QT_ANDROID_TARGET_SDK_VERSION 34
+        QT_ANDROID_MIN_SDK_VERSION 26
+        QT_ANDROID_VERSION_NAME "${PROJECT_VERSION}"
+        QT_ANDROID_VERSION_CODE 100
+    )
+endif()
+
+if(UNIX AND NOT ANDROID AND NOT APPLE)
+    include(GNUInstallDirs)
+    install(TARGETS kook
+        RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
+        BUNDLE DESTINATION ${CMAKE_INSTALL_BINDIR}
+    )
+    install(FILES ${CMAKE_SOURCE_DIR}/packaging/linux/kook.desktop
+        DESTINATION ${CMAKE_INSTALL_DATADIR}/applications
+    )
+    install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/assets/icon/kook.svg
+        DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps
+    )
+endif()

@@ -209,6 +209,94 @@ int main() {
         KOOK_CHECK_EQ(ctx, static_cast<int>(flat.advice), static_cast<int>(kook::BridgeAdvice::MoveLeft));
     }
 
+    // 6. Harmonic-dominance lock tests (2nd and 3rd harmonic growing to 2.5x fundamental during sustain)
+    auto makeDominantHarmonicStream = [&](double f0, int dominantHarmonic, double durationSec) {
+        const size_t sil = static_cast<size_t>(0.15 * sr);
+        const size_t n = static_cast<size_t>(durationSec * sr);
+        std::vector<float> stream(sil + n, 0.0f);
+        std::mt19937 rng(777 + static_cast<uint32_t>(dominantHarmonic));
+        std::normal_distribution<double> gauss(0.0, 1.0);
+        const double noiseAmp = std::pow(10.0, -40.0 / 20.0);
+        const double B = 1e-4;
+        for (size_t i = 0; i < n; ++i) {
+            const double t = static_cast<double>(i) / sr;
+            const double progress = std::min(1.0, t / 0.8);
+            const double fundAmp = 1.0 - 0.55 * progress; // decays from 1.0 -> 0.45
+            const double domAmp = 0.5 + 2.0 * progress;   // grows from 0.5 -> 2.5x initial
+            const double env = std::exp(-t / 2.2);
+            double s = 0.0;
+            for (int h = 1; h <= 6; ++h) {
+                const double fh = f0 * h * std::sqrt(1.0 + B * h * h);
+                if (fh >= sr * 0.45) break;
+                double amp = (h == 1) ? fundAmp
+                           : (h == dominantHarmonic ? domAmp : (0.35 / h));
+                s += amp * std::sin(2.0 * kPi * fh * t);
+            }
+            s *= 0.14 * env;
+            s += noiseAmp * gauss(rng);
+            stream[sil + i] = static_cast<float>(s);
+        }
+        return stream;
+    };
+
+    for (int domH : {2, 3}) {
+        for (bool locked : {false, true}) {
+            auto mahurC = kook::theory::findPreset("mahur-c");
+            kook::TunerEngine engine(sr, 4096, 1024);
+            engine.setTuning(mahurC->buildTuning());
+            engine.setComputeSpectrum(false);
+            if (locked) {
+                engine.setLockedPosition("L4"); // A3 = 220 Hz
+            }
+            const double f0 = 220.0;
+            auto stream = makeDominantHarmonicStream(f0, domH, 1.3);
+            auto readings = engine.push(stream.data(), stream.size());
+            int validCount = 0;
+            double maxErr = 0.0;
+            for (const auto& r : readings) {
+                if (r.valid && !r.holding) {
+                    ++validCount;
+                    double err = std::fabs(centsError(r.freq, f0));
+                    if (err > maxErr) maxErr = err;
+                }
+            }
+            KOOK_CHECK(ctx, validCount >= 10);
+            if (maxErr > 3.0) {
+                ctx.fail(__FILE__, __LINE__,
+                         "Harmonic jump with dominant h=" + std::to_string(domH) +
+                         (locked ? " (locked)" : " (free)") +
+                         ": max error = " + std::to_string(maxErr) + " cents");
+            }
+            ++ctx.checks;
+        }
+    }
+
+    // 7. True high-register guard: H4 (880 Hz) and H9 (1396.9 Hz) must not be pulled down an octave
+    for (const auto& tc : std::vector<std::pair<std::string, double>>{{"H4", 880.0}, {"H9", 1396.9129}}) {
+        auto mahurC = kook::theory::findPreset("mahur-c");
+        kook::TunerEngine engine(sr, 4096, 1024);
+        engine.setTuning(mahurC->buildTuning());
+        engine.setComputeSpectrum(false);
+        engine.setLockedPosition(tc.first);
+
+        std::vector<float> stream(static_cast<size_t>(0.15 * sr), 0.0f);
+        auto strike = synthesizeSanturStrike(tc.second, sr, 0.9, 1.2, {0.0, 0.0, 0.0, 0.0}, -40.0, 313);
+        stream.insert(stream.end(), strike.begin(), strike.end());
+
+        auto readings = engine.push(stream.data(), stream.size());
+        int validCount = 0;
+        double maxErr = 0.0;
+        for (const auto& r : readings) {
+            if (r.valid && !r.holding) {
+                ++validCount;
+                double err = std::fabs(centsError(r.freq, tc.second));
+                if (err > maxErr) maxErr = err;
+            }
+        }
+        KOOK_CHECK(ctx, validCount >= 5);
+        KOOK_CHECK_NEAR(ctx, maxErr, 0.0, 1.5);
+    }
+
     std::cout << "test_dsp: " << ctx.checks << " checks, "
               << ctx.failures << " failures\n";
     return ctx.failures == 0 ? 0 : 1;

@@ -9,6 +9,16 @@ struct PitchEstimate {
     double clarity = 0.0; // [0..1]
 };
 
+// Refines a pitch estimate onto the true fundamental partial using a narrow Hann-windowed
+// DTFT golden-section search. Guards against stiff-string inharmonicity and works even
+// when the 2nd harmonic exceeds the fundamental.
+double refineFundamentalDtft(const float* samples,
+                             size_t n,
+                             double sampleRate,
+                             double fEst,
+                             double searchCents = 10.0,
+                             double minFundToSecondRatio = 0.08);
+
 // McLeod Pitch Method (NSDF computed via zero-padded FFT autocorrelation).
 class MpmDetector {
 public:

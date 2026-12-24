@@ -29,6 +29,24 @@ public:
                                                       size_t n,
                                                       size_t fftSize);
 
+    // Peak linear magnitude around `freq` within ±radiusBins.
+    static double peakAround(const std::vector<double>& mag,
+                             double sampleRate,
+                             size_t fftSize,
+                             double freq,
+                             int radiusBins = 2);
+
+    // Median local noise floor around `freq` (bins [center-12..center-4] U [center+4..center+12]).
+    static double localNoiseFloor(const std::vector<double>& mag,
+                                  double sampleRate,
+                                  size_t fftSize,
+                                  double freq);
+
+    // Zero-phase forward-backward 2nd-order Butterworth low-pass filter (4th-order roll-off).
+    static void lowPassZeroPhase(std::vector<float>& samples,
+                                 double sampleRate,
+                                 double cutoffHz);
+
 private:
     size_t fftSize_ = 4096;
     double sampleRate_ = 48000.0;

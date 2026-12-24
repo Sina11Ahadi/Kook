@@ -42,14 +42,24 @@ double dtftMag(const std::vector<double>& windowed, double sampleRate, double fr
     return std::hypot(re, im);
 }
 
-// Refines the MPM estimate onto the true fundamental partial using a narrow Hann-windowed
-// DTFT golden-section search (±12 cents). Guards against stiff-string inharmonicity (e.g.
-// santur/piano steel strings where upper harmonics pull autocorrelation slightly sharp).
+} // namespace
+
+// Refines a pitch estimate onto the true fundamental partial using a narrow Hann-windowed
+// DTFT golden-section search. Guards against stiff-string inharmonicity (e.g. santur/piano
+// steel strings where upper harmonics pull autocorrelation slightly sharp) and stays locked
+// on f0 even when the 2nd harmonic exceeds the fundamental.
 double refineFundamentalDtft(const float* samples,
                              size_t n,
-                             double mean,
                              double sampleRate,
-                             double fEst) {
+                             double fEst,
+                             double searchCents,
+                             double minFundToSecondRatio) {
+    if (!samples || n < 64 || sampleRate <= 0.0 || fEst <= 10.0) return fEst;
+
+    double mean = 0.0;
+    for (size_t i = 0; i < n; ++i) mean += samples[i];
+    mean /= static_cast<double>(n);
+
     const double invDenom = 1.0 / static_cast<double>(n - 1);
     std::vector<double> windowed(n);
     for (size_t i = 0; i < n; ++i) {
@@ -58,15 +68,17 @@ double refineFundamentalDtft(const float* samples,
     }
 
     const double mag1 = dtftMag(windowed, sampleRate, fEst);
-    const double mag2 = dtftMag(windowed, sampleRate, 2.0 * fEst);
+    const double mag2 = (2.0 * fEst < sampleRate * 0.48)
+                            ? dtftMag(windowed, sampleRate, 2.0 * fEst)
+                            : 0.0;
     // Only refine if the fundamental itself is clearly present (not a missing-fundamental case)
-    if (mag1 < 1e-6 || (mag2 > 0.0 && mag1 < 0.25 * mag2)) {
+    if (mag1 < 1e-6 || (mag2 > 0.0 && mag1 < minFundToSecondRatio * mag2)) {
         return fEst;
     }
 
-    // Search within ±10 cents (~±0.58%) around fEst
-    double a = fEst * std::pow(2.0, -10.0 / 1200.0);
-    double b = fEst * std::pow(2.0,  10.0 / 1200.0);
+    const double sc = std::max(2.0, std::min(40.0, searchCents));
+    double a = fEst * std::pow(2.0, -sc / 1200.0);
+    double b = fEst * std::pow(2.0,  sc / 1200.0);
     constexpr double kPhi = 0.6180339887498949;
     double c = b - kPhi * (b - a);
     double d = a + kPhi * (b - a);
@@ -90,7 +102,6 @@ double refineFundamentalDtft(const float* samples,
     }
     return 0.5 * (a + b);
 }
-} // namespace
 
 MpmDetector::MpmDetector(double sampleRate, double minFreq, double maxFreq, double cutoff)
     : sampleRate_(sampleRate), minFreq_(minFreq), maxFreq_(maxFreq), cutoff_(cutoff) {}
@@ -187,7 +198,7 @@ PitchEstimate MpmDetector::detect(const float* samples, size_t n) {
     const double rawFreq = sampleRate_ / refinedTau;
     if (rawFreq < minFreq_ || rawFreq > maxFreq_) return out;
 
-    const double freq = refineFundamentalDtft(samples, n, mean, sampleRate_, rawFreq);
+    const double freq = refineFundamentalDtft(samples, n, sampleRate_, rawFreq, 10.0, 0.08);
     out.freq = (freq >= minFreq_ && freq <= maxFreq_) ? freq : rawFreq;
     out.clarity = std::clamp(chosen.val, 0.0, 1.0);
     return out;

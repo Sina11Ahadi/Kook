@@ -116,6 +116,9 @@ private:
     std::deque<double> freqHistory_;
     std::deque<double> centsHistory_;
     double lastCarrierFreq_ = 0.0;
+    double activeFundamentalHz_ = 0.0;
+    int pendingJumpCount_ = 0;
+    double pendingJumpFreq_ = 0.0;
     Reading lastValidReading_;
     bool hasLastValid_ = false;
     int holdHopsRemaining_ = 0;

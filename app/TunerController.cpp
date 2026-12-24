@@ -504,6 +504,8 @@ void TunerController::setActiveMode(int mode) {
         santurModel_.setLockedPosition(QString());
         audioInput_.updateLockedPosition(QString());
         guidedHoldActive_ = false;
+        guidedInGrace_ = false;
+        guidedHoldAccumMs_ = 0.0;
         guidedHoldProgress_ = 0.0;
         emit lockedPosChanged();
         emit guidedChanged();
@@ -548,6 +550,8 @@ int TunerController::guidedNoteOctave() const {
 void TunerController::applyGuidedStepLock() {
     lockedPosId_ = guidedPosId();
     guidedHoldActive_ = false;
+    guidedInGrace_ = false;
+    guidedHoldAccumMs_ = 0.0;
     guidedHoldProgress_ = 0.0;
     bridgeAdviceCode_ = 0;
     bridgeOctaveErrorCents_ = 0.0;
@@ -687,18 +691,62 @@ void TunerController::clearStatuses() {
 }
 
 void TunerController::handleGuidedReading(const kook::Reading& r) {
-    if (!r.valid || r.holding) {
+    constexpr double kGuidedHoldMs = 850.0;
+    constexpr double kGraceMs = 350.0;
+    constexpr double kFarOffGraceMs = 150.0;
+
+    auto resetHold = [&]() {
         guidedHoldActive_ = false;
+        guidedInGrace_ = false;
+        guidedHoldAccumMs_ = 0.0;
         if (guidedHoldProgress_ > 0.0) {
             guidedHoldProgress_ = 0.0;
             emit guidedChanged();
         }
+    };
+
+    auto pauseWithGrace = [&](double limitMs) {
+        if (guidedHoldAccumMs_ <= 0.0) {
+            resetHold();
+            return;
+        }
+        guidedHoldActive_ = false;
+        if (!guidedInGrace_) {
+            guidedInGrace_ = true;
+            guidedGraceTimer_.restart();
+            return;
+        }
+        if (guidedGraceTimer_.elapsed() >= limitMs) {
+            resetHold();
+        }
+    };
+
+    auto accumulateHold = [&](bool isBridgeFinal) {
+        if (!guidedHoldActive_) {
+            guidedHoldActive_ = true;
+            guidedInGrace_ = false;
+            guidedStepClock_.restart();
+        } else {
+            const double dt = std::clamp(static_cast<double>(guidedStepClock_.restart()), 0.0, 120.0);
+            guidedHoldAccumMs_ += dt;
+        }
+        guidedHoldProgress_ = std::clamp(guidedHoldAccumMs_ / kGuidedHoldMs, 0.0, 1.0);
+        emit guidedChanged();
+        if (guidedHoldProgress_ >= 1.0) {
+            if (!isBridgeFinal || guidedStep_ < 26) {
+                guidedNext();
+            }
+        }
+    };
+
+    if (!r.valid || r.holding) {
+        pauseWithGrace(kGraceMs);
         return;
     }
 
     if (guidedStep_ >= 9 && guidedStep_ < 18) {
         const int course = guidedStep_ - 8;
-        if (std::fabs(r.cents) <= 3.0) {
+        if (std::fabs(r.cents) <= 3.5) {
             measuredMidHz_[static_cast<size_t>(course)] = r.freq;
         }
     }
@@ -717,39 +765,24 @@ void TunerController::handleGuidedReading(const kook::Reading& r) {
                                 ? QString::fromStdString(check.messageFa)
                                 : QString::fromStdString(check.messageEn);
         if (check.advice == kook::BridgeAdvice::InPlace) {
-            if (!guidedHoldActive_) {
-                guidedHoldActive_ = true;
-                guidedHoldTimer_.restart();
-            }
-            guidedHoldProgress_ = std::clamp(guidedHoldTimer_.elapsed() / 1000.0, 0.0, 1.0);
-            if (guidedHoldProgress_ >= 1.0 && guidedStep_ < 26) {
-                guidedNext();
-                return;
-            }
+            accumulateHold(true);
         } else {
-            guidedHoldActive_ = false;
-            guidedHoldProgress_ = 0.0;
+            const double limit = (std::fabs(check.octaveErrorCents) > 25.0) ? kFarOffGraceMs : kGraceMs;
+            pauseWithGrace(limit);
+            emit guidedChanged();
         }
-        emit guidedChanged();
         return;
     }
 
-    if (std::fabs(r.cents) <= 3.0) {
-        if (!guidedHoldActive_) {
-            guidedHoldActive_ = true;
-            guidedHoldTimer_.restart();
-        }
-        guidedHoldProgress_ = std::clamp(guidedHoldTimer_.elapsed() / 1000.0, 0.0, 1.0);
-        emit guidedChanged();
-        if (guidedHoldProgress_ >= 1.0) {
-            guidedNext();
-        }
+    // Hysteresis: enter in-tune at <= 3.0 cents, stay in-tune while <= 3.5 cents
+    const double absC = std::fabs(r.cents);
+    const double thresh = (guidedHoldAccumMs_ > 0.0) ? 3.5 : 3.0;
+    if (absC <= thresh) {
+        accumulateHold(false);
+    } else if (absC <= 20.0) {
+        pauseWithGrace(kGraceMs);
     } else {
-        guidedHoldActive_ = false;
-        if (guidedHoldProgress_ > 0.0) {
-            guidedHoldProgress_ = 0.0;
-            emit guidedChanged();
-        }
+        pauseWithGrace(kFarOffGraceMs);
     }
 }
 

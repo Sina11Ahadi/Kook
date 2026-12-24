@@ -237,8 +237,11 @@ private:
     int activeMode_ = 0; // 0=Free, 1=Guided, 2=Retune Diff
     int guidedStep_ = 0;
     double guidedHoldProgress_ = 0.0;
+    double guidedHoldAccumMs_ = 0.0;
     bool guidedHoldActive_ = false;
-    QElapsedTimer guidedHoldTimer_;
+    bool guidedInGrace_ = false;
+    QElapsedTimer guidedStepClock_;
+    QElapsedTimer guidedGraceTimer_;
     std::array<double, 10> measuredMidHz_{}; // indexed 1..9
     int bridgeAdviceCode_ = 0;
     double bridgeOctaveErrorCents_ = 0.0;

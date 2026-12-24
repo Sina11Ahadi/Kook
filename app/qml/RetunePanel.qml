@@ -5,11 +5,13 @@ import Kook.Backend 1.0
 
 Rectangle {
     id: root
+    property bool compact: false
+
     radius: 14
     color: "#1C1E26"
     border.color: "#2A2D39"
     border.width: 1
-    implicitHeight: innerCol.implicitHeight + 28
+    implicitHeight: innerCol.implicitHeight + (compact ? 22 : 28)
 
     readonly property var presetChoices: TunerController.allPresetChoices
 
@@ -18,54 +20,62 @@ Rectangle {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: parent.top
-        anchors.margins: 14
+        anchors.margins: root.compact ? 11 : 14
         spacing: 10
 
-        RowLayout {
+        GridLayout {
             Layout.fillWidth: true
-            spacing: 10
+            columns: root.compact ? 1 : 2
+            columnSpacing: 10
+            rowSpacing: 8
 
             Text {
+                Layout.fillWidth: true
                 text: qsTr("Retune Changes (%1)").arg(TunerController.retuneDiffCount)
                 color: "#EAECEF"
                 font.pixelSize: 14
                 font.bold: true
             }
 
-            Item { Layout.fillWidth: true }
+            RowLayout {
+                Layout.fillWidth: root.compact
+                Layout.alignment: root.compact ? Qt.AlignLeft : Qt.AlignRight
+                spacing: 8
 
-            Text {
-                text: qsTr("Compare from:")
-                color: "#8C96A8"
-                font.pixelSize: 12
-            }
-
-            ComboBox {
-                id: compareCombo
-                Layout.preferredWidth: 210
-                Layout.preferredHeight: 38
-                model: root.presetChoices.map(function(it) { return it.label; })
-                background: Rectangle {
-                    radius: 8
-                    color: compareCombo.hovered ? "#2B3040" : "#252936"
-                    border.color: compareCombo.activeFocus ? "#D4A359" : "#343A4C"
-                    border.width: 1
+                Text {
+                    text: qsTr("Compare from:")
+                    color: "#8C96A8"
+                    font.pixelSize: 12
                 }
-                onActivated: function(idx) {
-                    if (idx >= 0 && idx < root.presetChoices.length) {
-                        TunerController.compareFromPresetId = root.presetChoices[idx].presetId;
+
+                ComboBox {
+                    id: compareCombo
+                    Layout.fillWidth: root.compact
+                    Layout.preferredWidth: root.compact ? -1 : 210
+                    Layout.preferredHeight: root.compact ? 40 : 38
+                    model: root.presetChoices.map(function(it) { return it.label; })
+                    background: Rectangle {
+                        radius: 8
+                        color: compareCombo.hovered ? "#2B3040" : "#252936"
+                        border.color: compareCombo.activeFocus ? "#D4A359" : "#343A4C"
+                        border.width: 1
                     }
-                }
-                Component.onCompleted: syncIndex()
-                onModelChanged: syncIndex()
-                function syncIndex() {
-                    for (var i = 0; i < root.presetChoices.length; ++i) {
-                        if (root.presetChoices[i].presetId === TunerController.compareFromPresetId) {
-                            currentIndex = i;
-                            return;
+                    onActivated: function(idx) {
+                        if (idx >= 0 && idx < root.presetChoices.length) {
+                            TunerController.compareFromPresetId = root.presetChoices[idx].presetId;
                         }
                     }
-                    if (root.presetChoices.length > 0) currentIndex = 0;
+                    Component.onCompleted: syncIndex()
+                    onModelChanged: syncIndex()
+                    function syncIndex() {
+                        for (var i = 0; i < root.presetChoices.length; ++i) {
+                            if (root.presetChoices[i].presetId === TunerController.compareFromPresetId) {
+                                currentIndex = i;
+                                return;
+                            }
+                        }
+                        if (root.presetChoices.length > 0) currentIndex = 0;
+                    }
                 }
             }
         }
@@ -93,7 +103,7 @@ Rectangle {
                     border.color: modelData.direction > 0 ? "#4DA3FF" : "#F39C12"
                     border.width: 1
                     width: chipRow.implicitWidth + 18
-                    height: 36
+                    height: root.compact ? 38 : 36
 
                     Row {
                         id: chipRow

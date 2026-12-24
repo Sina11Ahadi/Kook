@@ -8,7 +8,11 @@
     <message><source>Free Tuning</source><translation>کوک آزاد</translation></message>
     <message><source>Guided Tuning</source><translation>کوک گام‌به‌گام</translation></message>
     <message><source>Retune Diff</source><translation>تغییرات کوک</translation></message>
+    <message><source>Free</source><translation>آزاد</translation></message>
+    <message><source>Guided</source><translation>گام‌به‌گام</translation></message>
+    <message><source>Retune</source><translation>تغییرات</translation></message>
     <message><source>Settings</source><translation>تنظیمات</translation></message>
+    <message><source>Allow Mic</source><translation>اجازه میکروفون</translation></message>
 </context>
 <context>
     <name>TunerGauge</name>
@@ -18,6 +22,7 @@
     <message><source>Unlock</source><translation>باز کردن قفل</translation></message>
     <message><source>■ Stop</source><translation>■ توقف</translation></message>
     <message><source>♪ Reference</source><translation>♪ صدای مرجع</translation></message>
+    <message><source>♪ Ref</source><translation>♪ مرجع</translation></message>
     <message><source>Loop</source><translation>تکرار</translation></message>
     <message><source>Target: %1 Hz</source><translation>هدف: %1 Hz</translation></message>
     <message><source>✓ In tune</source><translation>✓ کوک دقیق</translation></message>
@@ -30,6 +35,7 @@
 </context>
 <context>
     <name>SanturMap</name>
+    <message><source>Santur Map</source><translation>نقشه سنتور</translation></message>
     <message><source>Santur Map (9 Bridges)</source><translation>نقشه سنتور (۹ خرک)</translation></message>
     <message><source>In tune</source><translation>کوک</translation></message>
     <message><source>Near</source><translation>نزدیک</translation></message>
@@ -42,6 +48,9 @@
     <message><source>Ist / Tonic</source><translation>ایست / پایه</translation></message>
     <message><source>Moteghayer</source><translation>متغیر</translation></message>
     <message><source>✓ In tune</source><translation>✓ کوک دقیق</translation></message>
+    <message><source>High</source><translation>پشت خرک</translation></message>
+    <message><source>Middle</source><translation>سفید</translation></message>
+    <message><source>Low</source><translation>زرد</translation></message>
     <message><source>High (left of bridge)</source><translation>پشت خرک (اوج)</translation></message>
     <message><source>Middle (white steel)</source><translation>سیم‌های سفید (میانی)</translation></message>
     <message><source>Low (yellow brass)</source><translation>سیم‌های زرد (بم)</translation></message>
@@ -49,10 +58,13 @@
     <message><source>Bridge %1: move RIGHT (toward center) — high is sharp (+%2 ¢)</source><translation>خرک %1: به راست (سمت وسط) حرکت دهید — پشت خرک زیر است (+%2 سنت)</translation></message>
     <message><source>Bridge %1: move LEFT (toward edge) — high is flat (%2 ¢)</source><translation>خرک %1: به چپ (سمت لبه) حرکت دهید — پشت خرک بم است (%2 سنت)</translation></message>
     <message><source>Bridge %1: strike Middle and High to check placement</source><translation>خرک %1: برای بررسی محل خرک، سیم سفید و پشت خرک را بزنید</translation></message>
+    <message><source>Tap a position to lock. Tap ↔ to inspect a bridge.</source><translation>برای قفل روی یک خرک بزنید. برای بررسی محل خرک روی ↔ بزنید.</translation></message>
     <message><source>Click any position to lock the target. High notes share the Middle string.</source><translation>برای قفل کردن نت هدف، روی هر خرک کلیک کنید. پشت خرک با سیم سفید مشترک است.</translation></message>
 </context>
 <context>
     <name>PresetPicker</name>
+    <message><source>Done</source><translation>بستن</translation></message>
+    <message><source>Change</source><translation>تغییر</translation></message>
     <message><source>Family</source><translation>دسته</translation></message>
     <message><source>Dastgah</source><translation>دستگاه</translation></message>
     <message><source>Avaz</source><translation>آواز</translation></message>
@@ -117,5 +129,7 @@
     <message><source>Selected microphone reported an unsupported audio format.</source><translation>فرمت صوتی میکروفون انتخاب‌شده پشتیبانی نمی‌شود.</translation></message>
     <message><source>Failed to open microphone stream.</source><translation>باز کردن جریان صدای میکروفون ناموفق بود.</translation></message>
     <message><source>Audio input stopped due to a microphone error.</source><translation>ورودی صدا به دلیل خطای میکروفون متوقف شد.</translation></message>
+    <message><source>Microphone permission is required to tune your santur.</source><translation>برای کوک سنتور، اجازه دسترسی به میکروفون لازم است.</translation></message>
+    <message><source>Microphone permission denied. Tap Allow Mic or enable it in system settings.</source><translation>دسترسی به میکروفون رد شد. روی «اجازه میکروفون» بزنید یا از تنظیمات سیستم فعال کنید.</translation></message>
 </context>
 </TS>

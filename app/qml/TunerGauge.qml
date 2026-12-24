@@ -5,11 +5,13 @@ import Kook.Backend 1.0
 
 Rectangle {
     id: root
+    property bool compact: false
+
     radius: 16
     color: "#1C1E26"
     border.color: statusBorderColor
     border.width: TunerController.hasSignal ? 1.5 : 1
-    implicitHeight: gaugeCol.implicitHeight + 36
+    implicitHeight: gaugeCol.implicitHeight + (compact ? 24 : 36)
     clip: true
 
     readonly property color accentColor: {
@@ -27,13 +29,13 @@ Rectangle {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: parent.top
-        anchors.margins: 18
-        spacing: 12
+        anchors.margins: root.compact ? 12 : 18
+        spacing: root.compact ? 8 : 12
 
         // Position badge + Lock indicator + Reference tone controls
         RowLayout {
             Layout.fillWidth: true
-            spacing: 8
+            spacing: 6
 
             Rectangle {
                 radius: 8
@@ -41,12 +43,12 @@ Rectangle {
                 border.color: TunerController.isAmbiguous ? "#F39C12" : "#303444"
                 border.width: 1
                 Layout.preferredHeight: 32
-                Layout.preferredWidth: posRow.implicitWidth + 20
+                Layout.preferredWidth: posRow.implicitWidth + (root.compact ? 14 : 20)
 
                 Row {
                     id: posRow
                     anchors.centerIn: parent
-                    spacing: 6
+                    spacing: 5
                     Text {
                         text: {
                             if (TunerController.lockedPosId !== "") {
@@ -58,7 +60,7 @@ Rectangle {
                             return qsTr("Strike a string");
                         }
                         color: TunerController.hasSignal ? "#F2F4F8" : "#9AA3B2"
-                        font.pixelSize: 13
+                        font.pixelSize: root.compact ? 12 : 13
                         font.bold: true
                     }
                     Text {
@@ -73,13 +75,13 @@ Rectangle {
 
             Rectangle {
                 visible: TunerController.lockedPosId !== "" && TunerController.activeMode !== 1
-                implicitWidth: unlockLbl.implicitWidth + 18
+                implicitWidth: unlockLbl.implicitWidth + 14
                 implicitHeight: 30
                 radius: 7
                 color: unlockArea.containsMouse ? "#32384A" : "#252936"
                 border.color: "#3A4052"
                 border.width: 1
-                Text { id: unlockLbl; anchors.centerIn: parent; text: qsTr("Unlock"); color: "#EAECEF"; font.pixelSize: 12 }
+                Text { id: unlockLbl; anchors.centerIn: parent; text: qsTr("Unlock"); color: "#EAECEF"; font.pixelSize: 11 }
                 MouseArea { id: unlockArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: TunerController.clearLock() }
             }
 
@@ -87,7 +89,7 @@ Rectangle {
 
             // Reference pluck button
             Rectangle {
-                implicitWidth: refLbl.implicitWidth + 22
+                implicitWidth: refLbl.implicitWidth + (root.compact ? 14 : 22)
                 implicitHeight: 32
                 radius: 8
                 color: ToneGenerator.playing ? "#3C311E" : (refArea.containsMouse ? "#2B3040" : "#222632")
@@ -96,7 +98,9 @@ Rectangle {
                 Text {
                     id: refLbl
                     anchors.centerIn: parent
-                    text: ToneGenerator.playing ? qsTr("■ Stop") : qsTr("♪ Reference")
+                    text: ToneGenerator.playing
+                          ? qsTr("■ Stop")
+                          : (root.compact ? qsTr("♪ Ref") : qsTr("♪ Reference"))
                     color: ToneGenerator.playing ? "#F5C469" : "#EAECEF"
                     font.pixelSize: 12
                     font.bold: ToneGenerator.playing
@@ -114,14 +118,16 @@ Rectangle {
                 text: qsTr("Loop")
                 checked: ToneGenerator.autoRepeat
                 onToggled: ToneGenerator.autoRepeat = checked
-                font.pixelSize: 12
+                font.pixelSize: root.compact ? 11 : 12
+                leftPadding: root.compact ? 2 : 6
+                rightPadding: root.compact ? 2 : 6
             }
         }
 
         // Main semi-circular cents gauge (always flat left, sharp right)
         Item {
             Layout.fillWidth: true
-            Layout.preferredHeight: 185
+            Layout.preferredHeight: root.compact ? 155 : 185
             Layout.alignment: Qt.AlignHCenter
             LayoutMirroring.enabled: false
 
@@ -151,8 +157,8 @@ Rectangle {
                     var ctx = getContext("2d");
                     ctx.reset();
                     var cx = width / 2;
-                    var cy = height - 20;
-                    var r = Math.min(width * 0.40, height - 42);
+                    var cy = height - 18;
+                    var r = Math.min(width * 0.40, height - 38);
                     if (r < 30) return;
 
                     var startAng = Math.PI * 1.12;
@@ -163,15 +169,13 @@ Rectangle {
                         return startAng + ((c + 50) / 100) * span;
                     }
 
-                    // Background arc
-                    ctx.lineWidth = 10;
+                    ctx.lineWidth = root.compact ? 8 : 10;
                     ctx.lineCap = "round";
                     ctx.strokeStyle = "#2A2D39";
                     ctx.beginPath();
                     ctx.arc(cx, cy, r, startAng, endAng);
                     ctx.stroke();
 
-                    // Colored zones: red / amber / green
                     function drawZone(c0, c1, col, lw) {
                         ctx.lineWidth = lw;
                         ctx.lineCap = "butt";
@@ -180,18 +184,18 @@ Rectangle {
                         ctx.arc(cx, cy, r, cToAng(c0), cToAng(c1));
                         ctx.stroke();
                     }
-                    drawZone(-50, -10, "rgba(231,76,60,0.40)", 10);
-                    drawZone(-10, -3,  "rgba(243,156,18,0.55)", 10);
-                    drawZone(-3,   3,  "rgba(46,204,113,0.95)", 12);
-                    drawZone( 3,  10,  "rgba(243,156,18,0.55)", 10);
-                    drawZone( 10, 50,  "rgba(231,76,60,0.40)", 10);
+                    var zw = root.compact ? 8 : 10;
+                    drawZone(-50, -10, "rgba(231,76,60,0.40)", zw);
+                    drawZone(-10, -3,  "rgba(243,156,18,0.55)", zw);
+                    drawZone(-3,   3,  "rgba(46,204,113,0.95)", zw + 2);
+                    drawZone( 3,  10,  "rgba(243,156,18,0.55)", zw);
+                    drawZone( 10, 50,  "rgba(231,76,60,0.40)", zw);
 
-                    // Ticks
                     for (var c = -50; c <= 50; c += 5) {
                         var ang = cToAng(c);
                         var isMajor = (c % 25 === 0) || (c % 10 === 0);
-                        var rIn = r - (isMajor ? 18 : 11);
-                        var rOut = r - 5;
+                        var rIn = r - (isMajor ? (root.compact ? 15 : 18) : (root.compact ? 9 : 11));
+                        var rOut = r - 4;
                         ctx.lineWidth = (c === 0) ? 2.5 : (isMajor ? 1.8 : 1.0);
                         ctx.strokeStyle = (c === 0) ? "#2ECC71" : (isMajor ? "#B0B8C8" : "#626A7A");
                         ctx.beginPath();
@@ -200,21 +204,19 @@ Rectangle {
                         ctx.stroke();
                     }
 
-                    // Scale labels
                     ctx.fillStyle = "#8C96A8";
-                    ctx.font = "11px sans-serif";
+                    ctx.font = (root.compact ? "10px" : "11px") + " sans-serif";
                     ctx.textAlign = "center";
                     ctx.textBaseline = "middle";
                     var lbls = [-50, -25, 0, 25, 50];
                     for (var i = 0; i < lbls.length; ++i) {
                         var lc = lbls[i];
                         var la = cToAng(lc);
-                        var lr = r + 18;
+                        var lr = r + (root.compact ? 15 : 18);
                         var txt = lc > 0 ? ("+" + lc) : ("" + lc);
                         ctx.fillText(txt, cx + Math.cos(la) * lr, cy + Math.sin(la) * lr);
                     }
 
-                    // Needle
                     if (TunerController.hasSignal) {
                         var na = cToAng(displayCents);
                         ctx.lineWidth = 3.5;
@@ -226,10 +228,9 @@ Rectangle {
                         ctx.stroke();
                     }
 
-                    // Hub circle
                     ctx.fillStyle = TunerController.hasSignal ? root.accentColor : "#4A5062";
                     ctx.beginPath();
-                    ctx.arc(cx, cy, 8, 0, Math.PI * 2);
+                    ctx.arc(cx, cy, root.compact ? 7 : 8, 0, Math.PI * 2);
                     ctx.fill();
                 }
             }
@@ -238,7 +239,7 @@ Rectangle {
         // Centered large note label, numeric readout, and tuning action hint
         ColumnLayout {
             Layout.fillWidth: true
-            spacing: 6
+            spacing: root.compact ? 4 : 6
 
             NoteLabel {
                 Layout.alignment: Qt.AlignHCenter
@@ -247,7 +248,7 @@ Rectangle {
                 octave: TunerController.noteOctave
                 showOctave: TunerController.noteBase !== ""
                 textColor: TunerController.hasSignal ? root.accentColor : "#C7CEDB"
-                pixelSize: 52
+                pixelSize: root.compact ? 44 : 52
             }
 
             Item {
@@ -258,7 +259,8 @@ Rectangle {
                 Row {
                     id: metricsRow
                     anchors.horizontalCenter: parent.horizontalCenter
-                    spacing: 18
+                    layoutDirection: Qt.LeftToRight
+                    spacing: root.compact ? 12 : 18
 
                     Text {
                         text: {
@@ -267,7 +269,7 @@ Rectangle {
                             return (c >= 0 ? "+" : "") + c.toFixed(1) + " ¢";
                         }
                         color: TunerController.hasSignal ? root.accentColor : "#7D8698"
-                        font.pixelSize: 20
+                        font.pixelSize: root.compact ? 18 : 20
                         font.bold: true
                         anchors.verticalCenter: parent.verticalCenter
                     }
@@ -277,7 +279,7 @@ Rectangle {
                               ? (TunerController.measuredHz.toFixed(1) + " Hz")
                               : "— Hz"
                         color: "#C7CEDB"
-                        font.pixelSize: 16
+                        font.pixelSize: root.compact ? 14 : 16
                         anchors.verticalCenter: parent.verticalCenter
                     }
 
@@ -286,16 +288,16 @@ Rectangle {
                               ? qsTr("Target: %1 Hz").arg(TunerController.targetHz.toFixed(1))
                               : ""
                         color: "#8C96A8"
-                        font.pixelSize: 13
+                        font.pixelSize: root.compact ? 12 : 13
                         anchors.verticalCenter: parent.verticalCenter
                     }
                 }
             }
 
-            // Explicit directional tuning instruction
             Text {
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.WordWrap
                 text: {
                     if (!TunerController.hasSignal) return " ";
                     if (TunerController.tuningState === 1) return qsTr("✓ In tune");
@@ -303,7 +305,7 @@ Rectangle {
                     return qsTr("↓ Sharp — loosen peg to lower pitch");
                 }
                 color: TunerController.hasSignal ? root.accentColor : "transparent"
-                font.pixelSize: 13
+                font.pixelSize: root.compact ? 12 : 13
                 font.bold: true
             }
         }
@@ -311,7 +313,7 @@ Rectangle {
         // Unison beat meter (santur 4-string courses)
         Rectangle {
             Layout.fillWidth: true
-            Layout.preferredHeight: 38
+            Layout.preferredHeight: 36
             radius: 10
             color: "#15171E"
             border.color: TunerController.hasBeat ? "#5E4B28" : "#262934"
@@ -319,8 +321,8 @@ Rectangle {
 
             RowLayout {
                 anchors.fill: parent
-                anchors.leftMargin: 12
-                anchors.rightMargin: 12
+                anchors.leftMargin: 10
+                anchors.rightMargin: 10
                 spacing: 8
 
                 Rectangle {
@@ -345,7 +347,7 @@ Rectangle {
                         return qsTr("Unison clean (no strong beating detected)");
                     }
                     color: TunerController.hasBeat ? "#F5C469" : "#9AA3B2"
-                    font.pixelSize: 12
+                    font.pixelSize: root.compact ? 11 : 12
                 }
             }
         }
@@ -384,7 +386,7 @@ Rectangle {
                 text: TunerController.rmsDb > -100 ? (TunerController.rmsDb.toFixed(0) + " dB") : "—"
                 color: "#7D8698"
                 font.pixelSize: 11
-                Layout.preferredWidth: 46
+                Layout.preferredWidth: 44
                 horizontalAlignment: Text.AlignRight
             }
         }

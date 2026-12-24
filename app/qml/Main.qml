@@ -8,8 +8,8 @@ ApplicationWindow {
     visible: true
     width: 1220
     height: 860
-    minimumWidth: 680
-    minimumHeight: 580
+    minimumWidth: Qt.platform.os === "android" ? 0 : 360
+    minimumHeight: Qt.platform.os === "android" ? 0 : 540
     title: qsTr("Kook — Santur Tuner")
     color: "#121318"
 
@@ -18,12 +18,17 @@ ApplicationWindow {
     LayoutMirroring.childrenInherit: true
 
     readonly property bool isWide: width >= 980
+    readonly property bool isCompact: width < 720
+
+    // Keep PresetPicker & SpectrumView collapsed by default on mobile so gauge + map fit above the fold
+    property bool userToggledPreset: false
+    property bool userToggledSpectrum: false
 
     SettingsDialog { id: settingsDialog }
 
     header: ToolBar {
         id: topBar
-        implicitHeight: 58
+        implicitHeight: win.isCompact ? 54 : 58
         background: Rectangle {
             color: "#181A22"
             Rectangle {
@@ -36,37 +41,41 @@ ApplicationWindow {
 
         RowLayout {
             anchors.fill: parent
-            anchors.leftMargin: 16
-            anchors.rightMargin: 16
-            spacing: 12
+            anchors.leftMargin: win.isCompact ? 10 : 16
+            anchors.rightMargin: win.isCompact ? 10 : 16
+            spacing: win.isCompact ? 6 : 12
 
             Image {
                 source: "qrc:/qt/qml/Kook/assets/icon/kook.svg"
-                sourceSize.width: 30
-                sourceSize.height: 30
-                Layout.preferredWidth: 30
-                Layout.preferredHeight: 30
+                sourceSize.width: win.isCompact ? 26 : 30
+                sourceSize.height: win.isCompact ? 26 : 30
+                Layout.preferredWidth: win.isCompact ? 26 : 30
+                Layout.preferredHeight: win.isCompact ? 26 : 30
             }
 
-            Column {
+            ColumnLayout {
                 spacing: 0
+                Layout.maximumWidth: win.isCompact ? 150 : 260
                 Text {
                     text: qsTr("Kook")
                     color: "#D4A359"
-                    font.pixelSize: 16
+                    font.pixelSize: win.isCompact ? 15 : 16
                     font.bold: true
                 }
                 Text {
+                    Layout.fillWidth: true
+                    elide: Text.ElideRight
                     text: TunerController.currentPresetTitle
                     color: "#9AA3B2"
-                    font.pixelSize: 11
+                    font.pixelSize: win.isCompact ? 10 : 11
                 }
             }
 
             Item { Layout.fillWidth: true }
 
-            // Crisp non-truncating segmented pill switcher
+            // Desktop segmented pill switcher (mobile uses the bottom navigation bar)
             Rectangle {
+                visible: !win.isCompact
                 radius: 10
                 color: "#12141C"
                 border.color: "#2A2D39"
@@ -114,11 +123,11 @@ ApplicationWindow {
                 }
             }
 
-            Item { Layout.fillWidth: true }
+            Item { visible: !win.isCompact; Layout.fillWidth: true }
 
             // Quick note scheme pill button
             Rectangle {
-                implicitWidth: schemeLbl.implicitWidth + 22
+                implicitWidth: schemeLbl.implicitWidth + (win.isCompact ? 16 : 22)
                 implicitHeight: 34
                 radius: 8
                 color: schemeArea.containsMouse ? "#2B3040" : "#222632"
@@ -127,9 +136,12 @@ ApplicationWindow {
                 Text {
                     id: schemeLbl
                     anchors.centerIn: parent
-                    text: AppSettings.noteScheme === 0 ? "Do-Re-Mi" : "C-D-E"
+                    text: win.isCompact
+                          ? (AppSettings.noteScheme === 0 ? "Do" : "C")
+                          : (AppSettings.noteScheme === 0 ? "Do-Re-Mi" : "C-D-E")
                     color: "#EAECEF"
                     font.pixelSize: 12
+                    font.bold: win.isCompact
                 }
                 MouseArea {
                     id: schemeArea
@@ -140,9 +152,9 @@ ApplicationWindow {
                 }
             }
 
-            // Quick language pill button (full label, never clipped)
+            // Quick language pill button
             Rectangle {
-                implicitWidth: langLbl.implicitWidth + 22
+                implicitWidth: langLbl.implicitWidth + (win.isCompact ? 16 : 22)
                 implicitHeight: 34
                 radius: 8
                 color: langArea.containsMouse ? "#2B3040" : "#222632"
@@ -151,7 +163,9 @@ ApplicationWindow {
                 Text {
                     id: langLbl
                     anchors.centerIn: parent
-                    text: AppSettings.isPersian ? "English" : "فارسی"
+                    text: win.isCompact
+                          ? (AppSettings.isPersian ? "EN" : "فا")
+                          : (AppSettings.isPersian ? "English" : "فارسی")
                     color: "#EAECEF"
                     font.pixelSize: 12
                 }
@@ -166,7 +180,7 @@ ApplicationWindow {
 
             // Settings pill button
             Rectangle {
-                implicitWidth: gearLbl.implicitWidth + 22
+                implicitWidth: gearLbl.implicitWidth + (win.isCompact ? 18 : 22)
                 implicitHeight: 34
                 radius: 8
                 color: gearArea.containsMouse ? "#2B3040" : "#222632"
@@ -175,9 +189,9 @@ ApplicationWindow {
                 Text {
                     id: gearLbl
                     anchors.centerIn: parent
-                    text: "⚙ " + qsTr("Settings")
+                    text: win.isCompact ? "⚙" : ("⚙ " + qsTr("Settings"))
                     color: "#EAECEF"
-                    font.pixelSize: 12
+                    font.pixelSize: win.isCompact ? 16 : 12
                 }
                 MouseArea {
                     id: gearArea
@@ -190,70 +204,174 @@ ApplicationWindow {
         }
     }
 
+    // Mobile bottom navigation bar (shown on compact / phone screens)
+    footer: Rectangle {
+        visible: win.isCompact
+        implicitHeight: win.isCompact ? 60 : 0
+        color: "#181A22"
+
+        Rectangle {
+            anchors.top: parent.top
+            width: parent.width
+            height: 1
+            color: "#2A2D39"
+        }
+
+        RowLayout {
+            anchors.fill: parent
+            spacing: 0
+
+            Repeater {
+                model: [
+                    { icon: "◎", label: qsTr("Free") },
+                    { icon: "▸", label: qsTr("Guided") },
+                    { icon: "⇅", label: qsTr("Retune") }
+                ]
+                delegate: Item {
+                    required property int index
+                    required property var modelData
+                    readonly property bool selected: TunerController.activeMode === index
+
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+
+                    // Active gold bar along top edge
+                    Rectangle {
+                        visible: selected
+                        anchors.top: parent.top
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        width: Math.min(parent.width * 0.65, 64)
+                        height: 3
+                        radius: 1.5
+                        color: "#D4A359"
+                    }
+
+                    Column {
+                        anchors.centerIn: parent
+                        spacing: 2
+                        Text {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            text: modelData.icon
+                            color: selected ? "#F5C469" : "#8C96A8"
+                            font.pixelSize: 17
+                            font.bold: selected
+                        }
+                        Text {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            text: modelData.label
+                            color: selected ? "#F5C469" : "#9AA3B2"
+                            font.pixelSize: 11
+                            font.bold: selected
+                        }
+                    }
+
+                    MouseArea {
+                        anchors.fill: parent
+                        onClicked: TunerController.activeMode = index
+                    }
+                }
+            }
+        }
+    }
+
     Flickable {
         id: pageFlick
         anchors.fill: parent
         contentWidth: width
-        contentHeight: mainCol.implicitHeight + 28
+        contentHeight: mainCol.implicitHeight + (win.isCompact ? 20 : 28)
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
 
         ColumnLayout {
             id: mainCol
-            x: 14
-            y: 14
-            width: pageFlick.width - 28
-            spacing: 12
+            x: win.isCompact ? 8 : 14
+            y: win.isCompact ? 8 : 14
+            width: pageFlick.width - (win.isCompact ? 16 : 28)
+            spacing: win.isCompact ? 10 : 12
 
-            // Audio error banner if no microphone or stream failed
+            // Audio error / Android permission banner
             Rectangle {
                 visible: TunerController.audioInput.errorMessage !== ""
                 Layout.fillWidth: true
-                Layout.preferredHeight: errText.implicitHeight + 16
+                implicitHeight: errRow.implicitHeight + 16
                 radius: 10
                 color: "#3A1F1F"
                 border.color: "#E74C3C"
                 border.width: 1
 
-                Text {
-                    id: errText
-                    anchors.centerIn: parent
-                    width: parent.width - 24
-                    wrapMode: Text.WordWrap
-                    text: TunerController.audioInput.errorMessage
-                    color: "#FFD2CC"
-                    font.pixelSize: 12
+                RowLayout {
+                    id: errRow
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.margins: 10
+                    spacing: 10
+
+                    Text {
+                        Layout.fillWidth: true
+                        wrapMode: Text.WordWrap
+                        text: TunerController.audioInput.errorMessage
+                        color: "#FFD2CC"
+                        font.pixelSize: 12
+                    }
+
+                    Rectangle {
+                        visible: TunerController.audioInput.permissionDenied
+                        implicitWidth: permLbl.implicitWidth + 20
+                        implicitHeight: 34
+                        radius: 8
+                        color: "#D4A359"
+                        Text {
+                            id: permLbl
+                            anchors.centerIn: parent
+                            text: qsTr("Allow Mic")
+                            color: "#121318"
+                            font.pixelSize: 12
+                            font.bold: true
+                        }
+                        MouseArea {
+                            anchors.fill: parent
+                            onClicked: TunerController.retryAudioPermission()
+                        }
+                    }
                 }
             }
 
-            // Preset selector bar
+            // Preset selector bar (collapsible on mobile)
             PresetPicker {
+                id: presetPicker
+                compact: win.isCompact
+                expanded: win.userToggledPreset ? presetPicker.expanded : !win.isCompact
+                onUserToggled: win.userToggledPreset = true
                 Layout.fillWidth: true
             }
 
             // Guided mode panel
             GuidedPanel {
+                compact: win.isCompact
                 visible: TunerController.activeMode === 1
                 Layout.fillWidth: true
             }
 
             // Retune diff panel
             RetunePanel {
+                compact: win.isCompact
                 visible: TunerController.activeMode === 2
                 Layout.fillWidth: true
             }
 
-            // Main workspace (adaptive wide side-by-side vs narrow stacked)
+            // Main workspace (adaptive wide side-by-side vs mobile stacked)
             GridLayout {
                 id: workGrid
                 Layout.fillWidth: true
                 columns: win.isWide ? 2 : 1
                 columnSpacing: 12
-                rowSpacing: 12
+                rowSpacing: win.isCompact ? 10 : 12
 
                 TunerGauge {
                     id: gaugeCard
+                    compact: win.isCompact
                     Layout.fillWidth: true
                     Layout.fillHeight: win.isWide
                     Layout.preferredWidth: win.isWide ? 460 : -1
@@ -262,6 +380,7 @@ ApplicationWindow {
 
                 SanturMap {
                     id: mapCard
+                    compact: win.isCompact
                     Layout.fillWidth: true
                     Layout.fillHeight: win.isWide
                     Layout.preferredWidth: win.isWide ? 700 : -1
@@ -269,8 +388,11 @@ ApplicationWindow {
                 }
             }
 
-            // Collapsible live spectrum view
+            // Collapsible live spectrum view (collapsed by default on mobile)
             SpectrumView {
+                id: specView
+                expanded: win.userToggledSpectrum ? specView.expanded : !win.isCompact
+                onUserToggled: win.userToggledSpectrum = true
                 Layout.fillWidth: true
             }
         }

@@ -6,6 +6,7 @@ import Kook.Backend 1.0
 Rectangle {
     id: root
     property bool expanded: true
+    signal userToggled()
 
     radius: 14
     color: "#1C1E26"
@@ -28,7 +29,7 @@ Rectangle {
                 font.bold: true
             }
             Text {
-                visible: root.expanded
+                visible: root.expanded && root.width >= 600
                 Layout.fillWidth: true
                 elide: Text.ElideRight
                 text: qsTr("— gold dashed lines = target harmonics")
@@ -38,7 +39,7 @@ Rectangle {
             Item { Layout.fillWidth: true }
             Rectangle {
                 implicitWidth: toggleLbl.implicitWidth + 20
-                implicitHeight: 26
+                implicitHeight: 28
                 radius: 6
                 color: toggleArea.containsMouse ? "#2B3040" : "#222632"
                 border.color: "#32384A"
@@ -55,7 +56,10 @@ Rectangle {
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: root.expanded = !root.expanded
+                    onClicked: {
+                        root.userToggled();
+                        root.expanded = !root.expanded;
+                    }
                 }
             }
         }

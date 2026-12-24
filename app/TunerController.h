@@ -71,6 +71,10 @@ class TunerController : public QObject {
     Q_PROPERTY(int bridgeAdviceCode READ bridgeAdviceCode NOTIFY guidedChanged)
     Q_PROPERTY(double bridgeOctaveErrorCents READ bridgeOctaveErrorCents NOTIFY guidedChanged)
     Q_PROPERTY(QString bridgeAdviceText READ bridgeAdviceText NOTIFY guidedChanged)
+    Q_PROPERTY(bool hasGuidedCheckpoint READ hasGuidedCheckpoint NOTIFY guidedChanged)
+    Q_PROPERTY(int guidedCheckpointStep READ guidedCheckpointStep NOTIFY guidedChanged)
+    Q_PROPERTY(QString guidedCheckpointSummary READ guidedCheckpointSummary NOTIFY guidedChanged)
+    Q_PROPERTY(bool canResumeGuidedCheckpoint READ canResumeGuidedCheckpoint NOTIFY guidedChanged)
 
     // Retune diff
     Q_PROPERTY(QVariantList allPresetChoices READ allPresetChoices NOTIFY presetListsChanged)
@@ -83,6 +87,7 @@ class TunerController : public QObject {
 
 public:
     explicit TunerController(AppSettings* settings, QObject* parent = nullptr);
+    ~TunerController() override;
 
     SanturModel* santurModel() { return &santurModel_; }
     AudioInput* audioInput() { return &audioInput_; }
@@ -143,6 +148,10 @@ public:
     int bridgeAdviceCode() const { return bridgeAdviceCode_; }
     double bridgeOctaveErrorCents() const { return bridgeOctaveErrorCents_; }
     QString bridgeAdviceText() const { return bridgeAdviceText_; }
+    bool hasGuidedCheckpoint() const { return checkpoint_.valid; }
+    int guidedCheckpointStep() const { return checkpoint_.step; }
+    QString guidedCheckpointSummary() const;
+    bool canResumeGuidedCheckpoint() const;
 
     QVariantList allPresetChoices() const;
     QString compareFromPresetId() const { return compareFromPresetId_; }
@@ -157,6 +166,9 @@ public:
     Q_INVOKABLE void guidedNext();
     Q_INVOKABLE void guidedPrev();
     Q_INVOKABLE void guidedRestart();
+    Q_INVOKABLE void saveGuidedCheckpoint();
+    Q_INVOKABLE void resumeGuidedCheckpoint();
+    Q_INVOKABLE void clearGuidedCheckpoint();
     Q_INVOKABLE void clearStatuses();
     Q_INVOKABLE void startAudio();
 
@@ -181,6 +193,7 @@ private:
     void updateNoteDisplayForPos(const QString& posId);
     void applyGuidedStepLock();
     void handleGuidedReading(const kook::Reading& r);
+    void persistCheckpoint();
     QString posIdForGuidedStep(int step) const;
     QString formatLocalizedPos(const QString& posId) const;
     QString formatTonicLabel(const kook::theory::Preset& p) const;
@@ -229,4 +242,5 @@ private:
     int bridgeAdviceCode_ = 0;
     double bridgeOctaveErrorCents_ = 0.0;
     QString bridgeAdviceText_;
+    GuidedCheckpoint checkpoint_;
 };

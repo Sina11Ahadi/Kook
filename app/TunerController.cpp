@@ -55,12 +55,32 @@ TunerController::TunerController(AppSettings* settings, QObject* parent)
     });
 
     applyCurrentTuning(false);
+    checkpoint_ = settings_->loadGuidedCheckpoint();
+    if (checkpoint_.valid && checkpoint_.presetId == presetId_ && checkpoint_.gushehId == gushehId_) {
+        guidedStep_ = std::clamp(checkpoint_.step, 0, 26);
+        measuredMidHz_ = checkpoint_.midHz;
+        santurModel_.restoreStatuses(checkpoint_.statuses, checkpoint_.cents);
+        santurModel_.restoreBridges(checkpoint_.bridgeAdvice, checkpoint_.bridgeErr);
+    }
+
     previousTuning_ = currentTuning_;
     if (const Preset* cmp = findPreset(compareFromPresetId_.toStdString())) {
         previousTuning_ = cmp->buildTuning();
         hasPreviousTuning_ = true;
     }
     rebuildRetuneDiff();
+}
+
+TunerController::~TunerController() {
+    if (activeMode_ == 1) {
+        const bool sameTuning = checkpoint_.valid &&
+                                checkpoint_.presetId == presetId_ &&
+                                checkpoint_.gushehId == gushehId_;
+        const bool hasProgress = guidedStep_ > 0 || !santurModel_.exportStatuses().isEmpty();
+        if (hasProgress && (!checkpoint_.valid || (sameTuning && guidedStep_ >= checkpoint_.step))) {
+            persistCheckpoint();
+        }
+    }
 }
 
 void TunerController::startAudio() {
@@ -463,6 +483,15 @@ void TunerController::clearLock() {
 void TunerController::setActiveMode(int mode) {
     mode = std::clamp(mode, 0, 2);
     if (activeMode_ == mode) return;
+    if (activeMode_ == 1) {
+        const bool sameTuning = checkpoint_.valid &&
+                                checkpoint_.presetId == presetId_ &&
+                                checkpoint_.gushehId == gushehId_;
+        const bool hasProgress = guidedStep_ > 0 || !santurModel_.exportStatuses().isEmpty();
+        if (hasProgress && (!checkpoint_.valid || (sameTuning && guidedStep_ >= checkpoint_.step))) {
+            persistCheckpoint();
+        }
+    }
     activeMode_ = mode;
     if (activeMode_ == 1) {
         applyGuidedStepLock();
@@ -532,7 +561,14 @@ void TunerController::applyGuidedStepLock() {
 void TunerController::guidedNext() {
     if (guidedStep_ < 26) {
         ++guidedStep_;
+        const bool sameTuning = checkpoint_.valid &&
+                                checkpoint_.presetId == presetId_ &&
+                                checkpoint_.gushehId == gushehId_;
+        if (!checkpoint_.valid || !sameTuning || guidedStep_ >= checkpoint_.step) {
+            persistCheckpoint();
+        }
     } else {
+        persistCheckpoint();
         guidedStep_ = 0;
     }
     applyGuidedStepLock();
@@ -549,7 +585,96 @@ void TunerController::guidedRestart() {
     guidedStep_ = 0;
     measuredMidHz_.fill(0.0);
     santurModel_.clearStatuses();
+    clearGuidedCheckpoint();
     applyGuidedStepLock();
+}
+
+void TunerController::persistCheckpoint() {
+    checkpoint_.valid = true;
+    checkpoint_.presetId = presetId_;
+    checkpoint_.gushehId = gushehId_;
+    checkpoint_.step = std::clamp(guidedStep_, 0, 26);
+    checkpoint_.statuses = santurModel_.exportStatuses();
+    checkpoint_.cents = santurModel_.exportCents();
+    checkpoint_.midHz = measuredMidHz_;
+    checkpoint_.bridgeAdvice = santurModel_.exportBridgeAdvice();
+    checkpoint_.bridgeErr = santurModel_.exportBridgeErrors();
+    settings_->saveGuidedCheckpoint(checkpoint_);
+}
+
+void TunerController::saveGuidedCheckpoint() {
+    persistCheckpoint();
+    emit guidedChanged();
+}
+
+void TunerController::resumeGuidedCheckpoint() {
+    if (!checkpoint_.valid) return;
+    const Preset* p = findPreset(checkpoint_.presetId.toStdString());
+    if (!p) {
+        clearGuidedCheckpoint();
+        return;
+    }
+
+    const bool tuningChanged = (presetId_ != checkpoint_.presetId || gushehId_ != checkpoint_.gushehId);
+    if (tuningChanged) {
+        familyIndex_ = static_cast<int>(p->family);
+        groupId_ = QString::fromStdString(p->groupId);
+        presetId_ = checkpoint_.presetId;
+        gushehId_.clear();
+        if (!checkpoint_.gushehId.isEmpty()) {
+            const Gusheh* g = findGusheh(checkpoint_.gushehId.toStdString());
+            if (g && QString::fromStdString(g->parentGroupId) == groupId_) {
+                gushehId_ = checkpoint_.gushehId;
+            }
+        }
+        settings_->setLastPresetId(presetId_);
+        settings_->setLastGushehId(gushehId_);
+        applyCurrentTuning(true);
+        emit presetSelectionChanged();
+        emit presetListsChanged();
+    }
+
+    guidedStep_ = std::clamp(checkpoint_.step, 0, 26);
+    measuredMidHz_ = checkpoint_.midHz;
+    santurModel_.restoreStatuses(checkpoint_.statuses, checkpoint_.cents);
+    santurModel_.restoreBridges(checkpoint_.bridgeAdvice, checkpoint_.bridgeErr);
+
+    if (activeMode_ != 1) {
+        setActiveMode(1);
+    } else {
+        applyGuidedStepLock();
+    }
+}
+
+void TunerController::clearGuidedCheckpoint() {
+    checkpoint_ = GuidedCheckpoint{};
+    settings_->clearGuidedCheckpoint();
+    emit guidedChanged();
+}
+
+QString TunerController::guidedCheckpointSummary() const {
+    if (!checkpoint_.valid) return {};
+    const Preset* p = findPreset(checkpoint_.presetId.toStdString());
+    QString title = p ? (settings_->isPersian()
+                             ? QString::fromStdString(p->nameFa)
+                             : QString::fromStdString(p->nameEn))
+                      : checkpoint_.presetId;
+    if (!checkpoint_.gushehId.isEmpty()) {
+        if (const Gusheh* g = findGusheh(checkpoint_.gushehId.toStdString())) {
+            title += QStringLiteral(" — ") + (settings_->isPersian()
+                                                  ? QString::fromStdString(g->nameFa)
+                                                  : QString::fromStdString(g->nameEn));
+        }
+    }
+    const QString pos = formatLocalizedPos(posIdForGuidedStep(checkpoint_.step));
+    return QStringLiteral("%1 • %2 (%3/27)").arg(title, pos).arg(checkpoint_.step + 1);
+}
+
+bool TunerController::canResumeGuidedCheckpoint() const {
+    if (!checkpoint_.valid) return false;
+    return guidedStep_ != checkpoint_.step ||
+           presetId_ != checkpoint_.presetId ||
+           gushehId_ != checkpoint_.gushehId;
 }
 
 void TunerController::clearStatuses() {

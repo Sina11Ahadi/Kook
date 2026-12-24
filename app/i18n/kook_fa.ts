@@ -69,6 +69,10 @@
     <message><source>Next</source><translation>بعدی</translation></message>
     <message><source>Restart</source><translation>شروع مجدد</translation></message>
     <message><source>Hold the note within ±3 ¢ for 1 second to auto-advance.</source><translation>نت را برای ۱ ثانیه در محدوده ±۳ سنت نگه دارید تا خودکار جلو برود.</translation></message>
+    <message><source>Checkpoint: %1</source><translation>نقطه ذخیره: %1</translation></message>
+    <message><source>Checkpoint: auto-saves as you advance</source><translation>نقطه ذخیره: با پیشرفت شما خودکار ذخیره می‌شود</translation></message>
+    <message><source>Save checkpoint</source><translation>ذخیره نقطه</translation></message>
+    <message><source>Resume</source><translation>ادامه از ذخیره</translation></message>
 </context>
 <context>
     <name>RetunePanel</name>

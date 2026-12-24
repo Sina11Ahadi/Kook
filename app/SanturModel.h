@@ -7,6 +7,7 @@
 #include <QAbstractListModel>
 #include <QSet>
 #include <QString>
+#include <QVariantMap>
 #include <QVector>
 
 #include <array>
@@ -67,6 +68,12 @@ public:
     void setActiveCandidates(const QSet<QString>& ids);
     void setLockedPosition(const QString& posId);
     void setBridgeStatus(int course, int adviceCode, double errorCents);
+    QVariantMap exportStatuses() const;
+    QVariantMap exportCents() const;
+    void restoreStatuses(const QVariantMap& statuses, const QVariantMap& cents);
+    void restoreBridges(const std::array<int, 10>& advice, const std::array<double, 10>& err);
+    std::array<int, 10> exportBridgeAdvice() const { return bridgeStatus_; }
+    std::array<double, 10> exportBridgeErrors() const { return bridgeErrorCents_; }
     Q_INVOKABLE int bridgeAdviceForCourse(int course) const;
     Q_INVOKABLE double bridgeErrorForCourse(int course) const;
     QString notePlainFor(const QString& posId) const;

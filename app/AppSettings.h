@@ -3,6 +3,21 @@
 #include <QObject>
 #include <QSettings>
 #include <QString>
+#include <QVariantMap>
+
+#include <array>
+
+struct GuidedCheckpoint {
+    bool valid = false;
+    QString presetId;
+    QString gushehId;
+    int step = 0; // 0..26
+    QVariantMap statuses;               // posId -> int status (0..3)
+    QVariantMap cents;                  // posId -> double lastCents
+    std::array<double, 10> midHz{};     // 1..9
+    std::array<int, 10> bridgeAdvice{}; // 1..9
+    std::array<double, 10> bridgeErr{}; // 1..9
+};
 
 class AppSettings : public QObject {
     Q_OBJECT
@@ -53,6 +68,10 @@ public:
 
     QString fontFamily() const { return fontFamily_; }
     void setBundledFontFamily(const QString& family);
+
+    GuidedCheckpoint loadGuidedCheckpoint() const;
+    void saveGuidedCheckpoint(const GuidedCheckpoint& cp);
+    void clearGuidedCheckpoint();
 
 signals:
     void languageChanged();

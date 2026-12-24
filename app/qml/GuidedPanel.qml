@@ -138,5 +138,65 @@ Rectangle {
                 }
             }
         }
+
+        // Persistent checkpoint bar
+        Rectangle {
+            Layout.fillWidth: true
+            implicitHeight: cpRow.implicitHeight + 14
+            radius: 9
+            color: "#15171E"
+            border.color: TunerController.hasGuidedCheckpoint ? "#4A3E25" : "#262A36"
+            border.width: 1
+
+            RowLayout {
+                id: cpRow
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.leftMargin: 12
+                anchors.rightMargin: 10
+                spacing: 8
+
+                Rectangle {
+                    width: 8
+                    height: 8
+                    radius: 4
+                    color: TunerController.hasGuidedCheckpoint ? "#D4A359" : "#4A5062"
+                }
+
+                Text {
+                    Layout.fillWidth: true
+                    elide: Text.ElideRight
+                    text: TunerController.hasGuidedCheckpoint
+                          ? qsTr("Checkpoint: %1").arg(TunerController.guidedCheckpointSummary)
+                          : qsTr("Checkpoint: auto-saves as you advance")
+                    color: TunerController.hasGuidedCheckpoint ? "#E3CFA2" : "#8C96A8"
+                    font.pixelSize: 12
+                }
+
+                Rectangle {
+                    visible: TunerController.canResumeGuidedCheckpoint
+                    implicitWidth: resumeLbl.implicitWidth + 20
+                    implicitHeight: 28
+                    radius: 6
+                    color: resumeArea.containsMouse ? "#3C311E" : "#2D2518"
+                    border.color: "#D4A359"
+                    border.width: 1
+                    Text { id: resumeLbl; anchors.centerIn: parent; text: qsTr("Resume"); color: "#F5C469"; font.pixelSize: 11; font.bold: true }
+                    MouseArea { id: resumeArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: TunerController.resumeGuidedCheckpoint() }
+                }
+
+                Rectangle {
+                    implicitWidth: saveLbl.implicitWidth + 20
+                    implicitHeight: 28
+                    radius: 6
+                    color: saveArea.containsMouse ? "#2E3342" : "#222632"
+                    border.color: "#363C4E"
+                    border.width: 1
+                    Text { id: saveLbl; anchors.centerIn: parent; text: qsTr("Save checkpoint"); color: "#EAECEF"; font.pixelSize: 11 }
+                    MouseArea { id: saveArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: TunerController.saveGuidedCheckpoint() }
+                }
+            }
+        }
     }
 }

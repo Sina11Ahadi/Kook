@@ -174,6 +174,43 @@ double SanturModel::bridgeErrorForCourse(int course) const {
     return bridgeErrorCents_[static_cast<size_t>(course)];
 }
 
+QVariantMap SanturModel::exportStatuses() const {
+    QVariantMap out;
+    for (const auto& it : items_) {
+        if (it.status > 0) {
+            out.insert(it.posId, it.status);
+        }
+    }
+    return out;
+}
+
+QVariantMap SanturModel::exportCents() const {
+    QVariantMap out;
+    for (const auto& it : items_) {
+        if (it.status > 0) {
+            out.insert(it.posId, it.lastCents);
+        }
+    }
+    return out;
+}
+
+void SanturModel::restoreStatuses(const QVariantMap& statuses, const QVariantMap& cents) {
+    for (int i = 0; i < items_.size(); ++i) {
+        const QString& id = items_[i].posId;
+        items_[i].status = statuses.value(id, 0).toInt();
+        items_[i].lastCents = cents.value(id, 0.0).toDouble();
+    }
+    if (!items_.isEmpty()) {
+        emit dataChanged(index(0), index(items_.size() - 1), {StatusRole, LastCentsRole});
+    }
+}
+
+void SanturModel::restoreBridges(const std::array<int, 10>& advice, const std::array<double, 10>& err) {
+    bridgeStatus_ = advice;
+    bridgeErrorCents_ = err;
+    emit bridgeStatusChanged();
+}
+
 void SanturModel::setActiveCandidates(const QSet<QString>& ids) {
     for (int i = 0; i < items_.size(); ++i) {
         const bool active = ids.contains(items_[i].posId);

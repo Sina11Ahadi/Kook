@@ -1,6 +1,6 @@
 # Kook (کوک) — Santur Tuner
 
-A cross-platform-ready musical instrument tuner and live spectrum analyzer specialized for the **9-bridge Persian santur**, built with a pure C++17 DSP/theory core and a Qt 6 / QML desktop interface.
+A cross-platform musical instrument tuner and live spectrum analyzer specialized for the **9-bridge Persian santur**, built with a pure C++17 DSP/theory core and a responsive Qt 6 / QML interface for **Ubuntu desktop** and **Android**.
 
 ## Features
 - **9-bridge santur map (27 positions):** Low brass (`L1`–`L9`), Middle steel (`M1`–`M9`), and High register (`H1`–`H9`). High strings automatically follow their coupled Middle string.
@@ -16,7 +16,10 @@ A cross-platform-ready musical instrument tuner and live spectrum analyzer speci
   - Attack transient blanking (40 ms) and sustain hold.
   - **4-string unison beat meter:** detects amplitude-modulation beating and estimates string spread in cents.
   - **Ambiguous pitch handling:** highlights both `L8`/`M1` (E4) and `L9`/`M2` (F4) when detected.
-- **Modes:** Free auto-detect (or click any course to lock), **Guided** tuning (`L1`–`L9` → `M1`–`M9` → `H1`–`H9` bridge-placement check with left/right advice), **Retune Diff** (shows only courses that change between presets with ↑/↓ arrows), reference pluck tone (with loop), and collapsible live log-frequency spectrum view with target harmonic markers.
+- **Guided Tuning with persistent checkpoint:** steps through `L1`–`L9` → `M1`–`M9` → `H1`–`H9` bridge-placement check, auto-advances after 1 s within ±3 ¢, and saves/resumes your latest progress across restarts.
+- **Desktop & mobile layouts:**
+  - Wide desktop layout (`≥ 980 px`) with top mode tabs, expanded preset bar, side-by-side gauge & map, and live spectrum.
+  - Compact mobile layout (`< 720 px`) with a slim top bar, thumb-friendly bottom navigation bar, collapsible preset picker (2-column grid), tap-to-inspect `↔` bridge status strip, runtime `RECORD_AUDIO` permission handling, and keep-screen-on on Android.
 
 ## Build & Run on Ubuntu 24.04
 
@@ -37,32 +40,57 @@ Launch the desktop app:
 ./build/app/kook
 ```
 
-Force Persian RTL from the command line (optional):
+Force Persian RTL or test a mobile window size:
 ```bash
 KOOK_LANG=fa ./build/app/kook
+./build/app/kook --size 390x844
 ```
+
+Install locally to `~/.local` (adds app drawer entry named **Kook** / **کوک**):
+```bash
+cmake --install build --prefix ~/.local
+```
+
+Build a `.deb` package locally:
+```bash
+cd build && cpack -G DEB
+```
+
+## Build for Android
+
+Requires Android SDK, NDK `26.1.10909125`, JDK 17, and Qt 6.5+ for Android (`android_arm64_v8a` + matching desktop host kit, with `qtmultimedia`).
+
+```bash
+export QT_ANDROID_DIR=~/Qt/6.8.1/android_arm64_v8a
+export QT_HOST_DIR=~/Qt/6.8.1/gcc_64
+export ANDROID_SDK_ROOT=~/Android/Sdk
+export ANDROID_NDK_ROOT=~/Android/Sdk/ndk/26.1.10909125
+bash scripts/build-android.sh
+```
+
+## Dual-Platform GitHub Releases (Ubuntu + Android)
+
+[`.github/workflows/release.yml`](.github/workflows/release.yml) automatically builds both:
+- `kook-<version>-ubuntu-amd64.deb`
+- `kook-<version>-android-arm64.apk`
+
+On every push/PR to `main`, both artifacts are uploaded to the workflow run. Pushing a version tag creates a GitHub Release with both binaries attached:
+```bash
+git tag v0.1.0
+git push origin v0.1.0
+```
+
+**Optional Android release signing:** add these GitHub repository secrets if you want your APK signed with your own release keystore (otherwise CI signs it with an ad-hoc debug key so it can still be sideloaded immediately):
+- `ANDROID_KEYSTORE_BASE64`
+- `ANDROID_KEYSTORE_PASS`
+- `ANDROID_KEY_ALIAS`
+- `ANDROID_KEY_PASS`
 
 ## CLI Audio Analyzer
 Analyze a mono or stereo WAV recording (PCM16 or Float32):
 ```bash
 ./build/tools/kook_analyze path/to/recording.wav --preset shur-g --a4 440 --koron -50
 ```
-
-## Install / Packaging on Linux
-Install locally into `~/.local`:
-```bash
-cmake --install build --prefix ~/.local
-```
-
-Build a `.deb` package with CPack:
-```bash
-cd build && cpack -G DEB
-```
-
-## Future Cross-Platform Ports
-The DSP and music-theory library (`core/`) has **zero Qt dependencies** and compiles cleanly as standard C++17:
-- **Windows:** build with MSVC/MinGW + Qt 6 (Quick, QuickControls2, Multimedia) and package with `windeployqt`.
-- **Android:** build with the Qt for Android kit (Qt ≥ 6.5 recommended to request `RECORD_AUDIO` cleanly via `QPermission`). The QML interface already uses responsive `GridLayout` / `RowLayout` / `ColumnLayout` with an adaptive wide-vs-narrow breakpoint at 960 px.
 
 ## Fonts & Assets
 Bundles **Vazirmatn** (SIL Open Font License) for crisp Persian and Latin typography. Falls back to system `Noto Sans Arabic` if needed.

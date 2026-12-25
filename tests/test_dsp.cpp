@@ -592,6 +592,120 @@ int main() {
         }
     }
 
+    // 10. A koron rapid vanishing-fundamental sustain tests (shur-g)
+    //     Models Bridge 4 sitting on a lossy soundpost/box resonance:
+    //     - h=1 decays rapidly (tau = 0.12 s -> inside -40 dB noise floor after ~0.45 s)
+    //     - h=3..6 decay moderately fast (tau = 0.22 s -> missing-fundamental beat vanishes too)
+    //     - h=2 sustains strongly (tau = 1.8 s, amp = 0.9)
+    {
+        auto shurG = kook::theory::findPreset("shur-g");
+        KOOK_CHECK(ctx, shurG != nullptr);
+        const auto tuning = shurG->buildTuning();
+
+        auto synthesizeVanishingF0Strike = [&](double f0, double durationSec, uint32_t seed) {
+            const size_t n = static_cast<size_t>(durationSec * sr);
+            std::vector<float> buf(n, 0.0f);
+            std::mt19937 rng(seed);
+            std::normal_distribution<double> gauss(0.0, 1.0);
+            const double noiseAmp = std::pow(10.0, -40.0 / 20.0);
+            const double B = 1e-4;
+            const size_t attackSamples = static_cast<size_t>(0.030 * sr);
+
+            for (size_t i = 0; i < n; ++i) {
+                const double t = static_cast<double>(i) / sr;
+                const double attackFade = (i < static_cast<size_t>(0.002 * sr))
+                                              ? static_cast<double>(i) / (0.002 * sr)
+                                              : 1.0;
+                double s = 0.0;
+                for (int h = 1; h <= 6; ++h) {
+                    const double fh = f0 * h * std::sqrt(1.0 + B * h * h);
+                    if (fh >= sr * 0.45) break;
+                    double amp = 0.0;
+                    if (h == 1) {
+                        amp = 1.0 * std::exp(-t / 0.12);
+                    } else if (h == 2) {
+                        amp = 0.9 * std::exp(-t / 1.8);
+                    } else {
+                        amp = (0.5 / static_cast<double>(h - 1)) * std::exp(-t / 0.22);
+                    }
+                    s += amp * std::sin(2.0 * kPi * fh * t);
+                }
+                s *= 0.22 * attackFade;
+                if (i < attackSamples) {
+                    const double aEnv = 1.0 - static_cast<double>(i) / static_cast<double>(attackSamples);
+                    s += 0.15 * aEnv * gauss(rng);
+                }
+                s += noiseAmp * gauss(rng);
+                buf[i] = static_cast<float>(s);
+            }
+            return buf;
+        };
+
+        // 10a. L4 (213.7372 Hz) and M4 (427.4744 Hz), free and locked (4 cases)
+        for (const auto& tc : std::vector<std::pair<std::string, double>>{{"L4", 213.7372}, {"M4", 427.4744}}) {
+            for (bool locked : {false, true}) {
+                kook::TunerEngine engine(sr, 4096, 1024);
+                engine.setTuning(tuning);
+                engine.setComputeSpectrum(false);
+                if (locked) engine.setLockedPosition(tc.first);
+
+                std::vector<float> stream(static_cast<size_t>(0.15 * sr), 0.0f);
+                auto strike = synthesizeVanishingF0Strike(tc.second, 1.3, locked ? 1101 : 1102);
+                stream.insert(stream.end(), strike.begin(), strike.end());
+
+                auto readings = engine.push(stream.data(), stream.size());
+                int validCount = 0;
+                double maxErr = 0.0;
+                for (const auto& r : readings) {
+                    if (r.valid && !r.holding) {
+                        ++validCount;
+                        const double err = std::fabs(centsError(r.freq, tc.second));
+                        if (err > maxErr) maxErr = err;
+                    }
+                }
+                KOOK_CHECK(ctx, validCount >= 25);
+                if (maxErr > 3.0) {
+                    ctx.fail(__FILE__, __LINE__,
+                             "Vanishing-f0 A koron jumped on " + tc.first +
+                             (locked ? " (locked)" : " (free)") +
+                             ": max error = " + std::to_string(maxErr) + " cents");
+                }
+                ++ctx.checks;
+            }
+        }
+
+        // 10b. Real octave step-up in Free mode: 0.6 s L4 (vanishing f0) -> 0.05 s tail -> 0.7 s M4
+        {
+            kook::TunerEngine engine(sr, 4096, 1024);
+            engine.setTuning(tuning);
+            engine.setComputeSpectrum(false);
+
+            std::vector<float> leadIn(static_cast<size_t>(0.15 * sr), 0.0f);
+            auto l4Strike = synthesizeVanishingF0Strike(213.7372, 0.6, 1110);
+            engine.push(leadIn.data(), leadIn.size());
+            engine.push(l4Strike.data(), l4Strike.size());
+
+            std::vector<float> tail(static_cast<size_t>(0.05 * sr), 0.0f);
+            engine.push(tail.data(), tail.size());
+
+            auto m4Strike = synthesizeSanturStrike(427.4744, sr, 0.7, 1.2, {0.0, 0.0, 0.0, 0.0}, -40.0, 1111);
+            auto readings = engine.push(m4Strike.data(), m4Strike.size());
+
+            int m4Valid = 0;
+            for (const auto& r : readings) {
+                if (r.valid && !r.holding && std::fabs(centsError(r.freq, 427.4744)) <= 3.0) {
+                    ++m4Valid;
+                }
+            }
+            if (m4Valid < 8) {
+                ctx.fail(__FILE__, __LINE__,
+                         "Octave step-up L4->M4 only produced " + std::to_string(m4Valid) +
+                         " valid M4 readings (expected >= 8)");
+            }
+            ++ctx.checks;
+        }
+    }
+
     std::cout << "test_dsp: " << ctx.checks << " checks, "
               << ctx.failures << " failures\n";
     return ctx.failures == 0 ? 0 : 1;

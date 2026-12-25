@@ -62,6 +62,8 @@ void TunerEngine::setTuning(const theory::Tuning& tuning) {
     freqHistory_.clear();
     centsHistory_.clear();
     activeFundamentalHz_ = 0.0;
+    activeFundamentalConfirmed_ = false;
+    decayEnvDb_ = -120.0;
     pendingJumpCount_ = 0;
     pendingJumpFreq_ = 0.0;
     silentHops_ = 0;
@@ -74,6 +76,8 @@ void TunerEngine::setLockedPosition(const std::string& posId) {
     centsHistory_.clear();
     freqHistory_.clear();
     activeFundamentalHz_ = 0.0;
+    activeFundamentalConfirmed_ = false;
+    decayEnvDb_ = -120.0;
     pendingJumpCount_ = 0;
     pendingJumpFreq_ = 0.0;
     silentHops_ = 0;
@@ -90,6 +94,8 @@ void TunerEngine::reset() {
     centsHistory_.clear();
     lastCarrierFreq_ = 0.0;
     activeFundamentalHz_ = 0.0;
+    activeFundamentalConfirmed_ = false;
+    decayEnvDb_ = -120.0;
     pendingJumpCount_ = 0;
     pendingJumpFreq_ = 0.0;
     lastValidReading_ = Reading{};
@@ -126,6 +132,8 @@ std::vector<Reading> TunerEngine::push(const float* samples, size_t n) {
                 freqHistory_.clear();
                 centsHistory_.clear();
                 activeFundamentalHz_ = 0.0;
+                activeFundamentalConfirmed_ = false;
+                decayEnvDb_ = -120.0;
                 pendingJumpCount_ = 0;
                 pendingJumpFreq_ = 0.0;
                 holdHopsRemaining_ = 0;
@@ -206,6 +214,8 @@ Reading TunerEngine::processWindow(const dsp::OnsetDetector::Result& onsetRes) {
         freqHistory_.clear();
         centsHistory_.clear();
         activeFundamentalHz_ = 0.0;
+        activeFundamentalConfirmed_ = false;
+        decayEnvDb_ = -120.0;
         pendingJumpCount_ = 0;
         pendingJumpFreq_ = 0.0;
         startupFreq_ = 0.0;
@@ -214,6 +224,9 @@ Reading TunerEngine::processWindow(const dsp::OnsetDetector::Result& onsetRes) {
 
     if (!onsetRes.aboveGate || onsetRes.inBlank) {
         if (!onsetRes.inBlank) {
+            if (decayEnvDb_ > -100.0) {
+                decayEnvDb_ -= 0.35;
+            }
             ++silentHops_;
             if (silentHops_ >= 4) {
                 clearTrackingState();
@@ -264,7 +277,6 @@ Reading TunerEngine::processWindow(const dsp::OnsetDetector::Result& onsetRes) {
     // energy can never pull a free-mode note downward. Never boosts clarity.
     if (chosenFreq > 0.0 && chosenClarity >= clarityThreshold_) {
         const double pEst = dsp::SpectrumAnalyzer::peakAround(magLin, sampleRate_, windowSize_, chosenFreq, 2);
-        const double estScore = dsp::SpectrumAnalyzer::harmonicScore(magLin, sampleRate_, windowSize_, chosenFreq, 6);
         const double refHz = (activeFundamentalHz_ > 10.0)
                                  ? activeFundamentalHz_
                                  : (!freqHistory_.empty() ? medianOf(freqHistory_) : 0.0);
@@ -280,13 +292,12 @@ Reading TunerEngine::processWindow(const dsp::OnsetDetector::Result& onsetRes) {
 
                 const double pSub = dsp::SpectrumAnalyzer::peakAround(magLin, sampleRate_, windowSize_, fSub, 2);
                 const double floorSub = dsp::SpectrumAnalyzer::localNoiseFloor(magLin, sampleRate_, windowSize_, fSub);
-                if (pSub <= 6.0 * floorSub || pSub < 0.10 * pEst) continue;
+                const double floorMult = lockContextOk ? 4.0 : 5.0;
+                if (pSub <= floorMult * floorSub || pSub < 0.08 * pEst) continue;
 
-                const double subScore = dsp::SpectrumAnalyzer::harmonicScore(magLin, sampleRate_, windowSize_, fSub, 6);
-                if (subScore <= estScore) continue;
-
-                // Confirm either strong fundamental OR supporting non-divisor harmonic
-                bool confirmed = (pSub >= 0.22 * pEst);
+                // Confirm either strong fundamental (slightly relaxed when locked to target)
+                // OR supporting non-divisor harmonic.
+                bool confirmed = (lockContextOk && pSub >= 0.14 * pEst) || (pSub >= 0.22 * pEst);
                 if (!confirmed) {
                     const double fSupport = (k == 2) ? (3.0 * fSub) : (2.0 * fSub);
                     if (fSupport < sampleRate_ * 0.46) {
@@ -317,7 +328,7 @@ Reading TunerEngine::processWindow(const dsp::OnsetDetector::Result& onsetRes) {
 
         if (nearUpperHarmonic) {
             std::vector<float> lpWin = win;
-            dsp::SpectrumAnalyzer::lowPassZeroPhase(lpWin, sampleRate_, 1.85 * lockedTargetFreq);
+            dsp::SpectrumAnalyzer::lowPassZeroPhase(lpWin, sampleRate_, 1.55 * lockedTargetFreq);
             auto lpMpm = mpm_.detect(lpWin.data(), lpWin.size());
             auto lpYin = yin_.detect(lpWin.data(), lpWin.size());
             double lpFreq = lpMpm.freq;
@@ -329,7 +340,7 @@ Reading TunerEngine::processWindow(const dsp::OnsetDetector::Result& onsetRes) {
             if (lpFreq > 0.0 && lpClarity >= clarityThreshold_ &&
                 std::fabs(1200.0 * std::log2(lpFreq / lockedTargetFreq)) <= 150.0 &&
                 dsp::SpectrumAnalyzer::peakAround(magLin, sampleRate_, windowSize_, lpFreq, 2) >
-                    3.0 * dsp::SpectrumAnalyzer::localNoiseFloor(magLin, sampleRate_, windowSize_, lpFreq)) {
+                    2.2 * dsp::SpectrumAnalyzer::localNoiseFloor(magLin, sampleRate_, windowSize_, lpFreq)) {
                 chosenFreq = lpFreq;
                 chosenClarity = lpClarity;
             }
@@ -338,27 +349,39 @@ Reading TunerEngine::processWindow(const dsp::OnsetDetector::Result& onsetRes) {
 
     // Intra-strike harmonic lock: if we already established a stable fundamental since the
     // last onset and a valid-clarity estimate jumps near 2x, 3x, 4x, or 0.5x of it, stay
-    // locked on the original fundamental as long as it remains clearly above the noise floor.
+    // locked on the original fundamental (or track f_k / (k * stretch) if f0 vanished into
+    // the noise floor during the same decaying strike).
     if (activeFundamentalHz_ > 10.0 && chosenFreq > 0.0 && chosenClarity >= clarityThreshold_) {
         const double ratio = chosenFreq / activeFundamentalHz_;
-        bool isHarmonicJump = false;
+        double matchedMul = 0.0;
         for (double m : {2.0, 3.0, 4.0, 0.5}) {
             if (std::fabs(ratio - m) / m <= 0.07) {
-                isHarmonicJump = true;
+                matchedMul = m;
                 break;
             }
         }
-        if (isHarmonicJump) {
+        if (matchedMul > 0.0) {
             const double pFund = dsp::SpectrumAnalyzer::peakAround(magLin, sampleRate_, windowSize_, activeFundamentalHz_, 2);
             const double floorFund = dsp::SpectrumAnalyzer::localNoiseFloor(magLin, sampleRate_, windowSize_, activeFundamentalHz_);
             const double pChosen = dsp::SpectrumAnalyzer::peakAround(magLin, sampleRate_, windowSize_, chosenFreq, 2);
-            if (pFund > 4.0 * floorFund && pFund >= 0.05 * pChosen) {
-                chosenFreq = dsp::refineFundamentalDtft(win.data(), win.size(), sampleRate_, activeFundamentalHz_, 25.0, 0.04);
+            if (pFund > 3.5 * floorFund && pFund >= 0.04 * pChosen) {
+                chosenFreq = dsp::refineFundamentalDtft(win.data(), win.size(), sampleRate_, activeFundamentalHz_, 25.0, 0.03);
+            } else if ((matchedMul == 2.0 || matchedMul == 3.0) &&
+                       activeFundamentalConfirmed_ &&
+                       onsetRes.rmsDb <= decayEnvDb_ + 4.0 &&
+                       std::fabs(1200.0 * std::log2(chosenFreq / (matchedMul * activeFundamentalHz_))) <= 35.0) {
+                const double fk = dsp::refineFundamentalDtft(win.data(), win.size(), sampleRate_, chosenFreq, 15.0, 0.0);
+                constexpr double kSanturB = 1e-4;
+                const double stretch = std::sqrt((1.0 + kSanturB * matchedMul * matchedMul) / (1.0 + kSanturB));
+                chosenFreq = fk / (matchedMul * stretch);
             }
         }
     }
 
     auto rejectFrame = [&]() -> Reading {
+        if (decayEnvDb_ > -100.0) {
+            decayEnvDb_ -= 0.35;
+        }
         ++silentHops_;
         if (silentHops_ >= 4) {
             clearTrackingState();
@@ -479,8 +502,17 @@ Reading TunerEngine::processWindow(const dsp::OnsetDetector::Result& onsetRes) {
     const double smoothFreq = medianOf(freqHistory_);
     const double smoothCents = medianOf(centsHistory_);
     lastCarrierFreq_ = smoothFreq;
-    if (freqHistory_.size() >= 3) {
+    if (decayEnvDb_ < -100.0) {
+        decayEnvDb_ = onsetRes.rmsDb;
+    } else {
+        decayEnvDb_ = std::max(onsetRes.rmsDb, decayEnvDb_ - 0.35);
+    }
+    if (freqHistory_.size() >= 2) {
         activeFundamentalHz_ = smoothFreq;
+        if (dsp::SpectrumAnalyzer::peakAround(magLin, sampleRate_, windowSize_, smoothFreq, 2) >
+            3.5 * dsp::SpectrumAnalyzer::localNoiseFloor(magLin, sampleRate_, windowSize_, smoothFreq)) {
+            activeFundamentalConfirmed_ = true;
+        }
     }
 
     r.valid = true;

@@ -117,6 +117,8 @@ private:
     std::deque<double> centsHistory_;
     double lastCarrierFreq_ = 0.0;
     double activeFundamentalHz_ = 0.0;
+    bool activeFundamentalConfirmed_ = false;
+    double decayEnvDb_ = -120.0;
     int pendingJumpCount_ = 0;
     double pendingJumpFreq_ = 0.0;
     Reading lastValidReading_;

@@ -1,5 +1,10 @@
 cmake_minimum_required(VERSION 3.22)
-project(Kook VERSION 0.1.0 LANGUAGES CXX)
+set(KOOK_VERSION "0.1.6" CACHE STRING "Kook release version (X.Y.Z)")
+string(REGEX MATCH "^[0-9]+\\.[0-9]+\\.[0-9]+" _kook_clean_ver "${KOOK_VERSION}")
+if(NOT _kook_clean_ver)
+    set(_kook_clean_ver "0.1.6")
+endif()
+project(Kook VERSION ${_kook_clean_ver} LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)

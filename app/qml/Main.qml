@@ -449,7 +449,7 @@ ApplicationWindow {
                 Text {
                     Layout.fillWidth: true
                     horizontalAlignment: Text.AlignHCenter
-                    text: qsTr("Ready to Tune")
+                    text: TunerController.isResumingSession ? qsTr("Continue Tuning?") : qsTr("Ready to Tune")
                     color: "#F5C469"
                     font.pixelSize: 18
                     font.bold: true
@@ -459,7 +459,9 @@ ApplicationWindow {
                     Layout.fillWidth: true
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.WordWrap
-                    text: qsTr("Place your microphone near the santur and press Start Tuning when ready.")
+                    text: TunerController.isResumingSession
+                          ? qsTr("Tuning was paused in the background. Tap Continue Tuning when ready.")
+                          : qsTr("Place your microphone near the santur and press Start Tuning when ready.")
                     color: "#9AA3B2"
                     font.pixelSize: 12
                 }
@@ -525,7 +527,7 @@ ApplicationWindow {
 
                     Text {
                         anchors.centerIn: parent
-                        text: qsTr("Start Tuning")
+                        text: TunerController.isResumingSession ? qsTr("Continue Tuning") : qsTr("Start Tuning")
                         color: "#121318"
                         font.pixelSize: 14
                         font.bold: true

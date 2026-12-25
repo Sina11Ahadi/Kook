@@ -3,6 +3,8 @@
 #include "kook/theory/note_names.hpp"
 #include "kook/tuner_engine.hpp"
 
+#include <QCoreApplication>
+#include <QGuiApplication>
 #include <QSet>
 #include <QVariantMap>
 
@@ -56,6 +58,11 @@ TunerController::TunerController(AppSettings* settings, QObject* parent)
         }
     });
 
+    if (auto* app = qobject_cast<QGuiApplication*>(QCoreApplication::instance())) {
+        connect(app, &QGuiApplication::applicationStateChanged,
+                this, &TunerController::onApplicationStateChanged);
+    }
+
     activeMode_ = std::clamp(settings_->lastActiveMode(), 0, 2);
     applyCurrentTuning(false);
     syncCheckpointForCurrentMode();
@@ -76,8 +83,10 @@ TunerController::~TunerController() {
 }
 
 void TunerController::startAudio() {
-    if (!tuningStarted_) {
-        tuningStarted_ = true;
+    const bool notify = (!tuningStarted_ || !hasStartedOnce_);
+    tuningStarted_ = true;
+    hasStartedOnce_ = true;
+    if (notify) {
         emit tuningStartedChanged();
     }
     audioInput_.updateTuning(currentTuning_);
@@ -86,6 +95,34 @@ void TunerController::startAudio() {
     audioInput_.updateGateDb(settings_->gateDb());
     audioInput_.updateLockedPosition(lockedPosId_);
     audioInput_.requestPermissionAndStart(settings_->audioDeviceId());
+}
+
+void TunerController::onApplicationStateChanged(Qt::ApplicationState state) {
+    if (state != Qt::ApplicationSuspended && state != Qt::ApplicationHidden) {
+        return;
+    }
+
+    // Flush mode & Guided progress immediately (Android may kill a backgrounded process).
+    settings_->setLastActiveMode(activeMode_);
+    settings_->setLastPresetId(presetId_);
+    settings_->setLastGushehId(gushehId_);
+    saveCurrentGuidedProgressIfNeeded();
+
+    if (tuningStarted_) {
+        audioInput_.stop();
+        hasSignal_ = false;
+        isHolding_ = false;
+        tuningState_ = 0;
+        hasBeat_ = false;
+        santurModel_.setActiveCandidates({});
+        guidedHoldActive_ = false;
+        guidedInGrace_ = false;
+        guidedInSilence_ = false;
+        tuningStarted_ = false;
+        emit tuningStartedChanged();
+        emit readingChanged();
+        emit guidedChanged();
+    }
 }
 
 void TunerController::retryAudioPermission() {
@@ -507,6 +544,7 @@ void TunerController::setActiveMode(int mode) {
         audioInput_.updateLockedPosition(QString());
         guidedHoldActive_ = false;
         guidedInGrace_ = false;
+        guidedInSilence_ = false;
         guidedHoldAccumMs_ = 0.0;
         guidedHoldProgress_ = 0.0;
         emit lockedPosChanged();
@@ -553,6 +591,7 @@ void TunerController::applyGuidedStepLock() {
     lockedPosId_ = guidedPosId();
     guidedHoldActive_ = false;
     guidedInGrace_ = false;
+    guidedInSilence_ = false;
     guidedHoldAccumMs_ = 0.0;
     guidedHoldProgress_ = 0.0;
     bridgeAdviceCode_ = 0;
@@ -696,12 +735,14 @@ void TunerController::clearStatuses() {
 
 void TunerController::handleGuidedReading(const kook::Reading& r) {
     constexpr double kGuidedHoldMs = 850.0;
-    constexpr double kGraceMs = 350.0;
-    constexpr double kFarOffGraceMs = 150.0;
+    constexpr double kSilenceKeepMs = 6000.0;
+    constexpr double kMildOffGraceMs = 400.0;
+    constexpr double kFarOffGraceMs = 180.0;
 
     auto resetHold = [&]() {
         guidedHoldActive_ = false;
         guidedInGrace_ = false;
+        guidedInSilence_ = false;
         guidedHoldAccumMs_ = 0.0;
         if (guidedHoldProgress_ > 0.0) {
             guidedHoldProgress_ = 0.0;
@@ -726,6 +767,7 @@ void TunerController::handleGuidedReading(const kook::Reading& r) {
     };
 
     auto accumulateHold = [&](bool isBridgeFinal) {
+        guidedInSilence_ = false;
         if (!guidedHoldActive_) {
             guidedHoldActive_ = true;
             guidedInGrace_ = false;
@@ -743,10 +785,27 @@ void TunerController::handleGuidedReading(const kook::Reading& r) {
         }
     };
 
+    // Summation hold: pause and preserve accumulated progress across note fade-out /
+    // holding / inter-strike silence for up to 6 seconds so multiple strikes sum to 100%.
     if (!r.valid || r.holding) {
-        pauseWithGrace(kGraceMs);
+        if (guidedHoldAccumMs_ <= 0.0) {
+            resetHold();
+            return;
+        }
+        guidedHoldActive_ = false;
+        guidedInGrace_ = false;
+        if (!guidedInSilence_) {
+            guidedInSilence_ = true;
+            guidedSilenceTimer_.restart();
+            return;
+        }
+        if (guidedSilenceTimer_.elapsed() >= kSilenceKeepMs) {
+            resetHold();
+        }
         return;
     }
+
+    guidedInSilence_ = false;
 
     if (guidedStep_ >= 9 && guidedStep_ < 18) {
         const int course = guidedStep_ - 8;
@@ -771,7 +830,7 @@ void TunerController::handleGuidedReading(const kook::Reading& r) {
         if (check.advice == kook::BridgeAdvice::InPlace) {
             accumulateHold(true);
         } else {
-            const double limit = (std::fabs(check.octaveErrorCents) > 25.0) ? kFarOffGraceMs : kGraceMs;
+            const double limit = (std::fabs(check.octaveErrorCents) > 15.0) ? kFarOffGraceMs : kMildOffGraceMs;
             pauseWithGrace(limit);
             emit guidedChanged();
         }
@@ -783,8 +842,26 @@ void TunerController::handleGuidedReading(const kook::Reading& r) {
     const double thresh = (guidedHoldAccumMs_ > 0.0) ? 3.5 : 3.0;
     if (absC <= thresh) {
         accumulateHold(false);
-    } else if (absC <= 20.0) {
-        pauseWithGrace(kGraceMs);
+    } else if (absC <= 12.0) {
+        if (guidedHoldAccumMs_ <= 0.0) {
+            resetHold();
+            return;
+        }
+        guidedHoldActive_ = false;
+        if (!guidedInGrace_) {
+            guidedInGrace_ = true;
+            guidedGraceTimer_.restart();
+            return;
+        }
+        if (guidedGraceTimer_.elapsed() >= kMildOffGraceMs) {
+            guidedHoldAccumMs_ = std::max(0.0, guidedHoldAccumMs_ - 55.0);
+            if (guidedHoldAccumMs_ <= 0.0) {
+                resetHold();
+            } else {
+                guidedHoldProgress_ = std::clamp(guidedHoldAccumMs_ / kGuidedHoldMs, 0.0, 1.0);
+                emit guidedChanged();
+            }
+        }
     } else {
         pauseWithGrace(kFarOffGraceMs);
     }

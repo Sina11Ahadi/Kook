@@ -57,6 +57,7 @@ class TunerController : public QObject {
     // Modes: 0 = Free, 1 = Guided, 2 = Retune Diff
     Q_PROPERTY(int activeMode READ activeMode WRITE setActiveMode NOTIFY activeModeChanged)
     Q_PROPERTY(bool tuningStarted READ tuningStarted NOTIFY tuningStartedChanged)
+    Q_PROPERTY(bool isResumingSession READ isResumingSession NOTIFY tuningStartedChanged)
 
     // Guided mode
     Q_PROPERTY(int guidedStepIndex READ guidedStepIndex NOTIFY guidedChanged)
@@ -136,6 +137,7 @@ public:
     int activeMode() const { return activeMode_; }
     void setActiveMode(int mode);
     bool tuningStarted() const { return tuningStarted_; }
+    bool isResumingSession() const { return hasStartedOnce_; }
 
     int guidedStepIndex() const { return guidedStep_; }
     int guidedTotalSteps() const { return 27; }
@@ -188,6 +190,7 @@ signals:
 private slots:
     void onReadingReady(const kook::Reading& reading);
     void onSettingsChanged();
+    void onApplicationStateChanged(Qt::ApplicationState state);
 
 private:
     kook::theory::Lang currentLang() const;
@@ -241,13 +244,16 @@ private:
 
     int activeMode_ = 0; // 0=Free, 1=Guided, 2=Retune Diff
     bool tuningStarted_ = false;
+    bool hasStartedOnce_ = false;
     int guidedStep_ = 0;
     double guidedHoldProgress_ = 0.0;
     double guidedHoldAccumMs_ = 0.0;
     bool guidedHoldActive_ = false;
     bool guidedInGrace_ = false;
+    bool guidedInSilence_ = false;
     QElapsedTimer guidedStepClock_;
     QElapsedTimer guidedGraceTimer_;
+    QElapsedTimer guidedSilenceTimer_;
     std::array<double, 10> measuredMidHz_{}; // indexed 1..9
     int bridgeAdviceCode_ = 0;
     double bridgeOctaveErrorCents_ = 0.0;

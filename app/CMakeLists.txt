@@ -65,13 +65,18 @@ if(TARGET Qt6::Svg)
 endif()
 
 if(ANDROID)
+    math(EXPR _kook_android_ver_code
+        "${PROJECT_VERSION_MAJOR} * 10000 + ${PROJECT_VERSION_MINOR} * 100 + ${PROJECT_VERSION_PATCH}")
+    if(_kook_android_ver_code LESS 106)
+        set(_kook_android_ver_code 106)
+    endif()
     set_target_properties(kook PROPERTIES
         QT_ANDROID_PACKAGE_NAME "io.github.sina11ahadi.kook"
         QT_ANDROID_PACKAGE_SOURCE_DIR "${CMAKE_SOURCE_DIR}/packaging/android"
         QT_ANDROID_TARGET_SDK_VERSION 34
         QT_ANDROID_MIN_SDK_VERSION 26
         QT_ANDROID_VERSION_NAME "${PROJECT_VERSION}"
-        QT_ANDROID_VERSION_CODE 100
+        QT_ANDROID_VERSION_CODE ${_kook_android_ver_code}
     )
 endif()
 

@@ -129,7 +129,7 @@ Rectangle {
                     wrapMode: Text.WordWrap
                     text: TunerController.guidedIsBridgeCheck
                           ? TunerController.bridgeAdviceText
-                          : qsTr("Hold the note within ±3 ¢ for 1 second to auto-advance.")
+                          : qsTr("Accumulate ~1 s within ±3 ¢ (across one or more strikes) to auto-advance.")
                     color: {
                         if (!TunerController.guidedIsBridgeCheck) return "#9AA3B2";
                         if (TunerController.bridgeAdviceCode === 1) return "#2ECC71";

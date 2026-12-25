@@ -23,6 +23,8 @@ bool nearOctave(double f1, double f2) {
     return std::fabs(ratio - 2.0) < 0.12 || std::fabs(ratio - 4.0) < 0.2;
 }
 
+constexpr double kMinTonalProminence = 10.0;
+
 bool isHarmonicRatio(double fNew, double fRef) {
     if (fNew <= 1.0 || fRef <= 1.0) return false;
     const double ratio = fNew / fRef;
@@ -40,7 +42,7 @@ TunerEngine::TunerEngine(double sampleRate, size_t windowSize, size_t hopSize)
       tuning_(theory::SanturLayout::standard9Bridge()),
       mpm_(sampleRate, 60.0, 2000.0, 0.9),
       yin_(sampleRate, 60.0, 2000.0, 0.15),
-      onset_(sampleRate, -50.0, 6.0, 25.0),
+      onset_(sampleRate, -50.0, 6.0, 40.0),
       beat_(sampleRate, 200.0, 2.0),
       spectrum_(windowSize, sampleRate),
       ring_(windowSize, 0.0) {}
@@ -63,6 +65,8 @@ void TunerEngine::setTuning(const theory::Tuning& tuning) {
     pendingJumpCount_ = 0;
     pendingJumpFreq_ = 0.0;
     silentHops_ = 0;
+    startupFreq_ = 0.0;
+    startupCount_ = 0;
 }
 
 void TunerEngine::setLockedPosition(const std::string& posId) {
@@ -73,6 +77,8 @@ void TunerEngine::setLockedPosition(const std::string& posId) {
     pendingJumpCount_ = 0;
     pendingJumpFreq_ = 0.0;
     silentHops_ = 0;
+    startupFreq_ = 0.0;
+    startupCount_ = 0;
 }
 
 void TunerEngine::reset() {
@@ -90,6 +96,8 @@ void TunerEngine::reset() {
     hasLastValid_ = false;
     holdHopsRemaining_ = 0;
     silentHops_ = 0;
+    startupFreq_ = 0.0;
+    startupCount_ = 0;
     onset_.reset();
     beat_.reset();
 }
@@ -122,6 +130,8 @@ std::vector<Reading> TunerEngine::push(const float* samples, size_t n) {
                 pendingJumpFreq_ = 0.0;
                 holdHopsRemaining_ = 0;
                 silentHops_ = 0;
+                startupFreq_ = 0.0;
+                startupCount_ = 0;
             }
             beat_.push(hop.data(), hop.size());
 
@@ -198,6 +208,8 @@ Reading TunerEngine::processWindow(const dsp::OnsetDetector::Result& onsetRes) {
         activeFundamentalHz_ = 0.0;
         pendingJumpCount_ = 0;
         pendingJumpFreq_ = 0.0;
+        startupFreq_ = 0.0;
+        startupCount_ = 0;
     };
 
     if (!onsetRes.aboveGate || onsetRes.inBlank) {
@@ -235,7 +247,7 @@ Reading TunerEngine::processWindow(const dsp::OnsetDetector::Result& onsetRes) {
     double chosenFreq = mpmEst.freq;
     double chosenClarity = mpmEst.clarity;
 
-    if (mpmEst.clarity < clarityThreshold_ && yinEst.clarity >= 0.78) {
+    if (mpmEst.clarity < clarityThreshold_ && yinEst.clarity >= 0.85) {
         chosenFreq = yinEst.freq;
         chosenClarity = yinEst.clarity;
     } else if (mpmEst.freq > 0.0 && yinEst.freq > 0.0 && nearOctave(mpmEst.freq, yinEst.freq)) {
@@ -247,20 +259,31 @@ Reading TunerEngine::processWindow(const dsp::OnsetDetector::Result& onsetRes) {
         }
     }
 
-    // Subharmonic fundamental resolution (guards against 2nd/3rd harmonic dominance even
-    // when both MPM and YIN pick the upper harmonic simultaneously).
-    if (chosenFreq > 0.0) {
+    // Subharmonic fundamental resolution: only run when the frame already has valid clarity
+    // AND real context (locked target or established pitch history) so ambient low-frequency
+    // energy can never pull a free-mode note downward. Never boosts clarity.
+    if (chosenFreq > 0.0 && chosenClarity >= clarityThreshold_) {
         const double pEst = dsp::SpectrumAnalyzer::peakAround(magLin, sampleRate_, windowSize_, chosenFreq, 2);
+        const double estScore = dsp::SpectrumAnalyzer::harmonicScore(magLin, sampleRate_, windowSize_, chosenFreq, 6);
+        const double refHz = (activeFundamentalHz_ > 10.0)
+                                 ? activeFundamentalHz_
+                                 : (!freqHistory_.empty() ? medianOf(freqHistory_) : 0.0);
         if (pEst > 1e-6) {
             for (int k : {3, 2}) {
                 const double fSub = chosenFreq / static_cast<double>(k);
                 if (fSub < 120.0) continue;
+                const bool lockContextOk = hasLock && lockedTargetFreq > 40.0 &&
+                                           std::fabs(1200.0 * std::log2(fSub / lockedTargetFreq)) <= 150.0;
+                const bool histContextOk = refHz > 10.0 &&
+                                           std::fabs(1200.0 * std::log2(fSub / refHz)) <= 60.0;
+                if (!lockContextOk && !histContextOk) continue;
+
                 const double pSub = dsp::SpectrumAnalyzer::peakAround(magLin, sampleRate_, windowSize_, fSub, 2);
                 const double floorSub = dsp::SpectrumAnalyzer::localNoiseFloor(magLin, sampleRate_, windowSize_, fSub);
-                const bool nearLock = hasLock && lockedTargetFreq > 40.0 &&
-                                      std::fabs(1200.0 * std::log2(fSub / lockedTargetFreq)) <= 400.0;
-                const double ratioThresh = nearLock ? 0.08 : 0.12;
-                if (pSub <= 3.5 * floorSub || pSub < ratioThresh * pEst) continue;
+                if (pSub <= 6.0 * floorSub || pSub < 0.10 * pEst) continue;
+
+                const double subScore = dsp::SpectrumAnalyzer::harmonicScore(magLin, sampleRate_, windowSize_, fSub, 6);
+                if (subScore <= estScore) continue;
 
                 // Confirm either strong fundamental OR supporting non-divisor harmonic
                 bool confirmed = (pSub >= 0.22 * pEst);
@@ -274,45 +297,37 @@ Reading TunerEngine::processWindow(const dsp::OnsetDetector::Result& onsetRes) {
                 }
                 if (confirmed) {
                     chosenFreq = dsp::refineFundamentalDtft(win.data(), win.size(), sampleRate_, fSub, 20.0, 0.05);
-                    if (chosenClarity < clarityThreshold_) chosenClarity = clarityThreshold_;
                     break;
                 }
             }
         }
     }
 
-    // Conditional zero-phase low-pass fallback: only run when locked to a position AND either
-    // the unfiltered estimate landed near 2x/3x of the target, or unfiltered detection fell below
-    // clarity while the target region still shows a clear spectral peak.
-    if (hasLock && lockedTargetFreq > 40.0) {
+    // Conditional zero-phase low-pass fallback: only run when locked to a position, clarity
+    // is already valid, and the unfiltered estimate landed near 2x/3x of the target.
+    if (hasLock && lockedTargetFreq > 40.0 && chosenFreq > 0.0 && chosenClarity >= clarityThreshold_) {
         bool nearUpperHarmonic = false;
-        if (chosenFreq > 0.0) {
-            const double ratio = chosenFreq / lockedTargetFreq;
-            for (double m : {2.0, 3.0}) {
-                if (std::fabs(ratio - m) / m <= 0.12) {
-                    nearUpperHarmonic = true;
-                    break;
-                }
+        const double ratio = chosenFreq / lockedTargetFreq;
+        for (double m : {2.0, 3.0}) {
+            if (std::fabs(ratio - m) / m <= 0.12) {
+                nearUpperHarmonic = true;
+                break;
             }
         }
-        const bool weakDetectionWithTargetPeak =
-            (chosenFreq <= 0.0 || chosenClarity < clarityThreshold_) &&
-            dsp::SpectrumAnalyzer::peakAround(magLin, sampleRate_, windowSize_, lockedTargetFreq, 3) >
-                3.5 * dsp::SpectrumAnalyzer::localNoiseFloor(magLin, sampleRate_, windowSize_, lockedTargetFreq);
 
-        if (nearUpperHarmonic || weakDetectionWithTargetPeak) {
+        if (nearUpperHarmonic) {
             std::vector<float> lpWin = win;
             dsp::SpectrumAnalyzer::lowPassZeroPhase(lpWin, sampleRate_, 1.85 * lockedTargetFreq);
             auto lpMpm = mpm_.detect(lpWin.data(), lpWin.size());
             auto lpYin = yin_.detect(lpWin.data(), lpWin.size());
             double lpFreq = lpMpm.freq;
             double lpClarity = lpMpm.clarity;
-            if (lpMpm.clarity < clarityThreshold_ && lpYin.clarity >= 0.78) {
+            if (lpMpm.clarity < clarityThreshold_ && lpYin.clarity >= 0.85) {
                 lpFreq = lpYin.freq;
                 lpClarity = lpYin.clarity;
             }
             if (lpFreq > 0.0 && lpClarity >= clarityThreshold_ &&
-                std::fabs(1200.0 * std::log2(lpFreq / lockedTargetFreq)) <= 450.0 &&
+                std::fabs(1200.0 * std::log2(lpFreq / lockedTargetFreq)) <= 150.0 &&
                 dsp::SpectrumAnalyzer::peakAround(magLin, sampleRate_, windowSize_, lpFreq, 2) >
                     3.0 * dsp::SpectrumAnalyzer::localNoiseFloor(magLin, sampleRate_, windowSize_, lpFreq)) {
                 chosenFreq = lpFreq;
@@ -322,9 +337,9 @@ Reading TunerEngine::processWindow(const dsp::OnsetDetector::Result& onsetRes) {
     }
 
     // Intra-strike harmonic lock: if we already established a stable fundamental since the
-    // last onset and the detector jumps near 2x, 3x, 4x, or 0.5x of it, stay locked on the
-    // original fundamental as long as it remains clearly above the local noise floor.
-    if (activeFundamentalHz_ > 10.0 && chosenFreq > 0.0) {
+    // last onset and a valid-clarity estimate jumps near 2x, 3x, 4x, or 0.5x of it, stay
+    // locked on the original fundamental as long as it remains clearly above the noise floor.
+    if (activeFundamentalHz_ > 10.0 && chosenFreq > 0.0 && chosenClarity >= clarityThreshold_) {
         const double ratio = chosenFreq / activeFundamentalHz_;
         bool isHarmonicJump = false;
         for (double m : {2.0, 3.0, 4.0, 0.5}) {
@@ -337,14 +352,13 @@ Reading TunerEngine::processWindow(const dsp::OnsetDetector::Result& onsetRes) {
             const double pFund = dsp::SpectrumAnalyzer::peakAround(magLin, sampleRate_, windowSize_, activeFundamentalHz_, 2);
             const double floorFund = dsp::SpectrumAnalyzer::localNoiseFloor(magLin, sampleRate_, windowSize_, activeFundamentalHz_);
             const double pChosen = dsp::SpectrumAnalyzer::peakAround(magLin, sampleRate_, windowSize_, chosenFreq, 2);
-            if (pFund > 3.0 * floorFund && pFund >= 0.05 * pChosen) {
+            if (pFund > 4.0 * floorFund && pFund >= 0.05 * pChosen) {
                 chosenFreq = dsp::refineFundamentalDtft(win.data(), win.size(), sampleRate_, activeFundamentalHz_, 25.0, 0.04);
-                chosenClarity = std::max(chosenClarity, clarityThreshold_);
             }
         }
     }
 
-    if (chosenFreq <= 0.0 || chosenClarity < clarityThreshold_) {
+    auto rejectFrame = [&]() -> Reading {
         ++silentHops_;
         if (silentHops_ >= 4) {
             clearTrackingState();
@@ -361,6 +375,26 @@ Reading TunerEngine::processWindow(const dsp::OnsetDetector::Result& onsetRes) {
             clearTrackingState();
         }
         return r;
+    };
+
+    if (chosenFreq <= 0.0 || chosenClarity < clarityThreshold_) {
+        return rejectFrame();
+    }
+
+    // Tonal-prominence gate: require at least one of the first 3 harmonics to stand >= 10x
+    // (~20 dB) above the local spectral noise floor so ambient noise and knocks are rejected.
+    double maxProminence = 0.0;
+    for (int h = 1; h <= 3; ++h) {
+        const double fh = chosenFreq * static_cast<double>(h);
+        if (fh >= 0.46 * sampleRate_) break;
+        const double peak = dsp::SpectrumAnalyzer::peakAround(magLin, sampleRate_, windowSize_, fh, 2);
+        const double floor = dsp::SpectrumAnalyzer::localNoiseFloor(magLin, sampleRate_, windowSize_, fh);
+        if (floor > 0.0) {
+            maxProminence = std::max(maxProminence, peak / floor);
+        }
+    }
+    if (maxProminence < kMinTonalProminence) {
+        return rejectFrame();
     }
 
     silentHops_ = 0;
@@ -397,6 +431,31 @@ Reading TunerEngine::processWindow(const dsp::OnsetDetector::Result& onsetRes) {
             pendingJumpFreq_ = 0.0;
         }
     }
+
+    // Start-up confirmation: require 2 consecutive agreeing frames (within 35 cents) before
+    // accepting a brand-new note so brief ambient transients cannot assign a note.
+    if (freqHistory_.empty()) {
+        if (startupCount_ > 0 && startupFreq_ > 1.0 &&
+            std::fabs(1200.0 * std::log2(chosenFreq / startupFreq_)) <= 35.0) {
+            ++startupCount_;
+        } else {
+            startupFreq_ = chosenFreq;
+            startupCount_ = 1;
+        }
+        if (startupCount_ < 2) {
+            if (hasLastValid_ && holdHopsRemaining_ > 0) {
+                --holdHopsRemaining_;
+                r = lastValidReading_;
+                r.holding = true;
+                r.rmsDb = onsetRes.rmsDb;
+                if (computeSpectrum_) {
+                    r.spectrumDb = spectrum_.computeMagnitudeDb(win.data(), win.size());
+                }
+            }
+            return r;
+        }
+    }
+    startupCount_ = 0;
 
     // Refine onto the true fundamental on the unfiltered window only when the fundamental
     // stands clearly above the local noise floor so missing-fundamental single strings never

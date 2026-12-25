@@ -434,6 +434,164 @@ int main() {
         }
     }
 
+    // 9. Ambient robustness & no spurious downward jumps
+    {
+        auto mahurC = kook::theory::findPreset("mahur-c");
+        KOOK_CHECK(ctx, mahurC != nullptr);
+        const auto tuning = mahurC->buildTuning();
+
+        // 9a. White noise at ~-35 dBFS RMS for 1.5 s (free and locked to L4)
+        for (bool locked : {false, true}) {
+            kook::TunerEngine engine(sr, 4096, 1024);
+            engine.setTuning(tuning);
+            engine.setComputeSpectrum(false);
+            if (locked) engine.setLockedPosition("L4");
+
+            std::mt19937 rng(1001);
+            std::normal_distribution<double> gauss(0.0, 1.0);
+            const size_t n = static_cast<size_t>(1.5 * sr);
+            std::vector<float> buf(n, 0.0f);
+            for (size_t i = 0; i < n; ++i) buf[i] = static_cast<float>(0.0178 * gauss(rng));
+
+            auto readings = engine.push(buf.data(), buf.size());
+            int falseValid = 0;
+            for (const auto& r : readings) {
+                if (r.valid && !r.holding) ++falseValid;
+            }
+            if (falseValid != 0) {
+                ctx.fail(__FILE__, __LINE__,
+                         std::string("White noise produced ") + std::to_string(falseValid) +
+                         " valid readings" + (locked ? " (locked)" : " (free)"));
+            }
+            ++ctx.checks;
+        }
+
+        // 9b. Brown/rumble noise normalized to -35 dBFS RMS for 1.5 s (free and locked to L4)
+        for (bool locked : {false, true}) {
+            kook::TunerEngine engine(sr, 4096, 1024);
+            engine.setTuning(tuning);
+            engine.setComputeSpectrum(false);
+            if (locked) engine.setLockedPosition("L4");
+
+            std::mt19937 rng(1002);
+            std::normal_distribution<double> gauss(0.0, 1.0);
+            const size_t n = static_cast<size_t>(1.5 * sr);
+            std::vector<float> buf(n, 0.0f);
+            double y = 0.0;
+            double sumSq = 0.0;
+            for (size_t i = 0; i < n; ++i) {
+                y = 0.995 * y + gauss(rng) * 0.1;
+                buf[i] = static_cast<float>(y);
+                sumSq += y * y;
+            }
+            const double rms = std::sqrt(sumSq / static_cast<double>(n));
+            const double targetRms = std::pow(10.0, -35.0 / 20.0);
+            const double scale = (rms > 1e-9) ? (targetRms / rms) : 0.0;
+            for (auto& v : buf) v = static_cast<float>(v * scale);
+
+            auto readings = engine.push(buf.data(), buf.size());
+            int falseValid = 0;
+            for (const auto& r : readings) {
+                if (r.valid && !r.holding) ++falseValid;
+            }
+            if (falseValid != 0) {
+                ctx.fail(__FILE__, __LINE__,
+                         std::string("Brown noise produced ") + std::to_string(falseValid) +
+                         " valid readings" + (locked ? " (locked)" : " (free)"));
+            }
+            ++ctx.checks;
+        }
+
+        // 9c. 5 impulsive knocks (40 ms decaying white noise bursts, peak 0.2, tau=10 ms)
+        //     separated by 0.3 s of -60 dB noise (free and locked to L4)
+        for (bool locked : {false, true}) {
+            kook::TunerEngine engine(sr, 4096, 1024);
+            engine.setTuning(tuning);
+            engine.setComputeSpectrum(false);
+            if (locked) engine.setLockedPosition("L4");
+
+            std::mt19937 rng(1003);
+            std::normal_distribution<double> gauss(0.0, 1.0);
+            const double floorAmp = std::pow(10.0, -60.0 / 20.0);
+            const size_t gapLen = static_cast<size_t>(0.3 * sr);
+            const size_t burstLen = static_cast<size_t>(0.04 * sr);
+            std::vector<float> buf;
+            buf.reserve(5 * (burstLen + gapLen) + gapLen);
+
+            for (int b = 0; b < 5; ++b) {
+                for (size_t i = 0; i < gapLen; ++i) {
+                    buf.push_back(static_cast<float>(floorAmp * gauss(rng)));
+                }
+                for (size_t i = 0; i < burstLen; ++i) {
+                    const double t = static_cast<double>(i) / sr;
+                    const double env = 0.2 * std::exp(-t / 0.010);
+                    buf.push_back(static_cast<float>(env * gauss(rng) + floorAmp * gauss(rng)));
+                }
+            }
+            for (size_t i = 0; i < gapLen; ++i) {
+                buf.push_back(static_cast<float>(floorAmp * gauss(rng)));
+            }
+
+            auto readings = engine.push(buf.data(), buf.size());
+            int falseValid = 0;
+            for (const auto& r : readings) {
+                if (r.valid && !r.holding) ++falseValid;
+            }
+            if (falseValid != 0) {
+                ctx.fail(__FILE__, __LINE__,
+                         std::string("Knocks produced ") + std::to_string(falseValid) +
+                         " valid readings" + (locked ? " (locked)" : " (free)"));
+            }
+            ++ctx.checks;
+        }
+
+        // 9d. Continuous 146.83 Hz hum (amp 0.06) below a real D4 (293.6648 Hz) strike
+        //     Feed 0.15 s of the hum alone first, then the D4 strike with the same hum
+        //     continuing across it. Run free and locked to L7.
+        KOOK_CHECK_NEAR(ctx, tuning.targetFrequency("L7", 440.0, -50.0), 293.6648, 0.5);
+        for (bool locked : {false, true}) {
+            kook::TunerEngine engine(sr, 4096, 1024);
+            engine.setTuning(tuning);
+            engine.setComputeSpectrum(false);
+            if (locked) engine.setLockedPosition("L7");
+
+            const size_t leadIn = static_cast<size_t>(0.15 * sr);
+            std::vector<float> humOnly(leadIn, 0.0f);
+            for (size_t i = 0; i < leadIn; ++i) {
+                const double t = static_cast<double>(i) / sr;
+                humOnly[i] = static_cast<float>(0.06 * std::sin(2.0 * kPi * 146.83 * t));
+            }
+            engine.push(humOnly.data(), humOnly.size());
+
+            auto strike = synthesizeSanturStrike(293.6648, sr, 1.0, 1.2, {0.0, 0.0, 0.0, 0.0}, -40.0, 1004);
+            for (size_t i = 0; i < strike.size(); ++i) {
+                const double t = static_cast<double>(leadIn + i) / sr;
+                strike[i] = static_cast<float>(strike[i] + 0.06 * std::sin(2.0 * kPi * 146.83 * t));
+            }
+
+            auto readings = engine.push(strike.data(), strike.size());
+            int validCount = 0;
+            int outOfRange = 0;
+            double maxErr = 0.0;
+            for (const auto& r : readings) {
+                if (r.valid && !r.holding) {
+                    ++validCount;
+                    const double err = std::fabs(centsError(r.freq, 293.6648));
+                    if (err > maxErr) maxErr = err;
+                    if (err > 30.0) ++outOfRange;
+                }
+            }
+            KOOK_CHECK(ctx, validCount >= 8);
+            if (outOfRange != 0) {
+                ctx.fail(__FILE__, __LINE__,
+                         std::string("Hum below D4 pulled ") + std::to_string(outOfRange) +
+                         " readings >30c off (max=" + std::to_string(maxErr) + "c)" +
+                         (locked ? " (locked)" : " (free)"));
+            }
+            ++ctx.checks;
+        }
+    }
+
     std::cout << "test_dsp: " << ctx.checks << " checks, "
               << ctx.failures << " failures\n";
     return ctx.failures == 0 ? 0 : 1;

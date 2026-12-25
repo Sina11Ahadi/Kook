@@ -397,4 +397,179 @@ ApplicationWindow {
             }
         }
     }
+
+    // Launch "Start Tuning" overlay (keeps header/footer accessible so mode/preset/language can be inspected)
+    Item {
+        id: launchOverlay
+        anchors.fill: parent
+        z: 100
+        visible: !TunerController.tuningStarted
+        focus: !TunerController.tuningStarted
+
+        Keys.onReturnPressed: if (!TunerController.tuningStarted) TunerController.startAudio()
+        Keys.onEnterPressed: if (!TunerController.tuningStarted) TunerController.startAudio()
+
+        Rectangle {
+            anchors.fill: parent
+            color: "#D80E1016"
+
+            MouseArea {
+                anchors.fill: parent
+                hoverEnabled: true
+            }
+        }
+
+        Rectangle {
+            id: launchCard
+            width: Math.min(parent.width - (win.isCompact ? 28 : 48), 430)
+            implicitHeight: launchCol.implicitHeight + (win.isCompact ? 32 : 40)
+            anchors.centerIn: parent
+            radius: 16
+            color: "#1C1E26"
+            border.color: "#D4A359"
+            border.width: 1
+
+            ColumnLayout {
+                id: launchCol
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.margins: win.isCompact ? 16 : 20
+                spacing: 12
+
+                Image {
+                    Layout.alignment: Qt.AlignHCenter
+                    source: "qrc:/qt/qml/Kook/assets/icon/kook.svg"
+                    sourceSize.width: 38
+                    sourceSize.height: 38
+                    Layout.preferredWidth: 38
+                    Layout.preferredHeight: 38
+                }
+
+                Text {
+                    Layout.fillWidth: true
+                    horizontalAlignment: Text.AlignHCenter
+                    text: qsTr("Ready to Tune")
+                    color: "#F5C469"
+                    font.pixelSize: 18
+                    font.bold: true
+                }
+
+                Text {
+                    Layout.fillWidth: true
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.WordWrap
+                    text: qsTr("Place your microphone near the santur and press Start Tuning when ready.")
+                    color: "#9AA3B2"
+                    font.pixelSize: 12
+                }
+
+                Rectangle {
+                    Layout.fillWidth: true
+                    implicitHeight: summaryCol.implicitHeight + 18
+                    radius: 10
+                    color: "#14161D"
+                    border.color: "#2A2D39"
+                    border.width: 1
+
+                    ColumnLayout {
+                        id: summaryCol
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        anchors.leftMargin: 12
+                        anchors.rightMargin: 12
+                        spacing: 4
+
+                        Text {
+                            Layout.fillWidth: true
+                            horizontalAlignment: Text.AlignHCenter
+                            text: qsTr("Mode: %1").arg(
+                                TunerController.activeMode === 1
+                                    ? qsTr("Guided Tuning")
+                                    : (TunerController.activeMode === 2
+                                           ? qsTr("Retune Diff")
+                                           : qsTr("Free Tuning")))
+                            color: "#D4A359"
+                            font.pixelSize: 12
+                            font.bold: true
+                        }
+
+                        Text {
+                            Layout.fillWidth: true
+                            horizontalAlignment: Text.AlignHCenter
+                            wrapMode: Text.WordWrap
+                            text: TunerController.currentPresetTitle
+                            color: "#EAECEF"
+                            font.pixelSize: 13
+                            font.bold: true
+                        }
+
+                        Text {
+                            visible: TunerController.activeMode === 1 && TunerController.hasGuidedCheckpoint
+                            Layout.fillWidth: true
+                            horizontalAlignment: Text.AlignHCenter
+                            wrapMode: Text.WordWrap
+                            text: qsTr("Checkpoint: %1").arg(TunerController.guidedCheckpointSummary)
+                            color: "#E3CFA2"
+                            font.pixelSize: 11
+                        }
+                    }
+                }
+
+                Rectangle {
+                    Layout.fillWidth: true
+                    implicitHeight: 42
+                    radius: 10
+                    color: startArea.pressed ? "#B88940" : (startArea.containsMouse ? "#E0B36B" : "#D4A359")
+
+                    Text {
+                        anchors.centerIn: parent
+                        text: qsTr("Start Tuning")
+                        color: "#121318"
+                        font.pixelSize: 14
+                        font.bold: true
+                    }
+
+                    MouseArea {
+                        id: startArea
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: TunerController.startAudio()
+                    }
+                }
+
+                Rectangle {
+                    visible: TunerController.activeMode === 1 &&
+                             TunerController.hasGuidedCheckpoint &&
+                             TunerController.guidedStepIndex > 0
+                    Layout.fillWidth: true
+                    implicitHeight: 36
+                    radius: 8
+                    color: restartLaunchArea.containsMouse ? "#2E3342" : "#222632"
+                    border.color: "#363C4E"
+                    border.width: 1
+
+                    Text {
+                        anchors.centerIn: parent
+                        text: qsTr("Start from Step 1")
+                        color: "#EAECEF"
+                        font.pixelSize: 12
+                    }
+
+                    MouseArea {
+                        id: restartLaunchArea
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            TunerController.guidedRestart();
+                            TunerController.startAudio();
+                        }
+                    }
+                }
+            }
+        }
+    }
 }

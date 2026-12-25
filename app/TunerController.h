@@ -56,6 +56,7 @@ class TunerController : public QObject {
 
     // Modes: 0 = Free, 1 = Guided, 2 = Retune Diff
     Q_PROPERTY(int activeMode READ activeMode WRITE setActiveMode NOTIFY activeModeChanged)
+    Q_PROPERTY(bool tuningStarted READ tuningStarted NOTIFY tuningStartedChanged)
 
     // Guided mode
     Q_PROPERTY(int guidedStepIndex READ guidedStepIndex NOTIFY guidedChanged)
@@ -134,6 +135,7 @@ public:
 
     int activeMode() const { return activeMode_; }
     void setActiveMode(int mode);
+    bool tuningStarted() const { return tuningStarted_; }
 
     int guidedStepIndex() const { return guidedStep_; }
     int guidedTotalSteps() const { return 27; }
@@ -148,7 +150,7 @@ public:
     int bridgeAdviceCode() const { return bridgeAdviceCode_; }
     double bridgeOctaveErrorCents() const { return bridgeOctaveErrorCents_; }
     QString bridgeAdviceText() const { return bridgeAdviceText_; }
-    bool hasGuidedCheckpoint() const { return checkpoint_.valid; }
+    bool hasGuidedCheckpoint() const;
     int guidedCheckpointStep() const { return checkpoint_.step; }
     QString guidedCheckpointSummary() const;
     bool canResumeGuidedCheckpoint() const;
@@ -179,6 +181,7 @@ signals:
     void readingChanged();
     void lockedPosChanged();
     void activeModeChanged();
+    void tuningStartedChanged();
     void guidedChanged();
     void retuneDiffChanged();
 
@@ -195,6 +198,8 @@ private:
     void applyGuidedStepLock();
     void handleGuidedReading(const kook::Reading& r);
     void persistCheckpoint();
+    void saveCurrentGuidedProgressIfNeeded();
+    void syncCheckpointForCurrentMode();
     QString posIdForGuidedStep(int step) const;
     QString formatLocalizedPos(const QString& posId) const;
     QString formatTonicLabel(const kook::theory::Preset& p) const;
@@ -235,6 +240,7 @@ private:
     double beatSpreadCents_ = 0.0;
 
     int activeMode_ = 0; // 0=Free, 1=Guided, 2=Retune Diff
+    bool tuningStarted_ = false;
     int guidedStep_ = 0;
     double guidedHoldProgress_ = 0.0;
     double guidedHoldAccumMs_ = 0.0;

@@ -36,6 +36,7 @@ int main(int argc, char* argv[]) {
     int initialMode = -1;
     int winW = 0;
     int winH = 0;
+    bool autoStart = false;
     const QStringList args = app.arguments();
     for (int i = 1; i < args.size(); ++i) {
         if (args[i] == QStringLiteral("--screenshot") && i + 1 < args.size()) {
@@ -50,6 +51,8 @@ int main(int argc, char* argv[]) {
                 winW = dims[0].toInt();
                 winH = dims[1].toInt();
             }
+        } else if (args[i] == QStringLiteral("--auto-start")) {
+            autoStart = true;
         }
     }
 
@@ -123,6 +126,10 @@ int main(int argc, char* argv[]) {
     });
 #endif
 
+    if (autoStart) {
+        tunerController.startAudio();
+    }
+
     if (!screenshotPath.isEmpty()) {
         QTimer::singleShot(450, &app, [&engine, &app, screenshotPath]() {
             const auto roots = engine.rootObjects();
@@ -135,8 +142,6 @@ int main(int argc, char* argv[]) {
             }
             app.quit();
         });
-    } else {
-        tunerController.startAudio();
     }
 
     return app.exec();

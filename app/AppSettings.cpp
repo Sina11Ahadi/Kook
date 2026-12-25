@@ -5,6 +5,80 @@
 
 #include <algorithm>
 
+namespace {
+QString checkpointGroupKey(const QString& presetId, const QString& gushehId) {
+    return gushehId.isEmpty() ? presetId : (presetId + QStringLiteral("__") + gushehId);
+}
+
+GuidedCheckpoint readCheckpointFromGroup(QSettings& s) {
+    GuidedCheckpoint cp;
+    cp.valid = s.value(QStringLiteral("valid"), false).toBool();
+    if (!cp.valid) return cp;
+
+    cp.presetId = s.value(QStringLiteral("presetId")).toString();
+    cp.gushehId = s.value(QStringLiteral("gushehId")).toString();
+    cp.activeMode = std::clamp(s.value(QStringLiteral("activeMode"), 1).toInt(), 0, 2);
+    cp.step = std::clamp(s.value(QStringLiteral("step"), 0).toInt(), 0, 26);
+
+    // Qt's INI parser returns QStringList for unquoted comma-separated values.
+    const auto readCsv = [&](const QString& key) -> QString {
+        const QVariant v = s.value(key);
+        const QString str = v.toString();
+        if (!str.isEmpty()) return str;
+        return v.toStringList().join(QLatin1Char(','));
+    };
+
+    // Flat string maps: "L1:1,M2:2" -> QVariantMap for reliable INI serialization
+    const QString statusesStr = readCsv(QStringLiteral("statuses"));
+    if (!statusesStr.isEmpty()) {
+        const auto pairs = statusesStr.split(QLatin1Char(','), Qt::SkipEmptyParts);
+        for (const auto& pair : pairs) {
+            const auto kv = pair.split(QLatin1Char(':'));
+            if (kv.size() == 2) {
+                bool ok = false;
+                const int st = kv[1].toInt(&ok);
+                if (ok && st > 0 && st <= 3) cp.statuses.insert(kv[0], st);
+            }
+        }
+    }
+    const QString centsStr = readCsv(QStringLiteral("cents"));
+    if (!centsStr.isEmpty()) {
+        const auto pairs = centsStr.split(QLatin1Char(','), Qt::SkipEmptyParts);
+        for (const auto& pair : pairs) {
+            const auto kv = pair.split(QLatin1Char(':'));
+            if (kv.size() == 2) {
+                bool ok = false;
+                const double c = kv[1].toDouble(&ok);
+                if (ok) cp.cents.insert(kv[0], c);
+            }
+        }
+    }
+    const auto loadDoubles = [&](const QString& key, std::array<double, 10>& arr) {
+        const QStringList parts = readCsv(key).split(QLatin1Char(','), Qt::SkipEmptyParts);
+        for (int i = 0; i < parts.size() && i < 10; ++i) {
+            bool ok = false;
+            const double v = parts[i].toDouble(&ok);
+            if (ok) arr[static_cast<size_t>(i)] = v;
+        }
+    };
+    const auto loadInts = [&](const QString& key, std::array<int, 10>& arr) {
+        const QStringList parts = readCsv(key).split(QLatin1Char(','), Qt::SkipEmptyParts);
+        for (int i = 0; i < parts.size() && i < 10; ++i) {
+            bool ok = false;
+            const int v = parts[i].toInt(&ok);
+            if (ok) arr[static_cast<size_t>(i)] = v;
+        }
+    };
+    loadDoubles(QStringLiteral("midHz"), cp.midHz);
+    loadInts(QStringLiteral("bridgeAdvice"), cp.bridgeAdvice);
+    loadDoubles(QStringLiteral("bridgeErr"), cp.bridgeErr);
+    if (cp.presetId.isEmpty()) {
+        cp.valid = false;
+    }
+    return cp;
+}
+} // namespace
+
 AppSettings::AppSettings(QObject* parent)
     : QObject(parent), settings_(QStringLiteral("Kook"), QStringLiteral("SanturTuner")) {
     language_ = settings_.value(QStringLiteral("language"), QStringLiteral("en")).toString();
@@ -23,7 +97,20 @@ AppSettings::AppSettings(QObject* parent)
     lowAtBottom_ = settings_.value(QStringLiteral("lowAtBottom"), true).toBool();
     lastPresetId_ = settings_.value(QStringLiteral("lastPresetId"), QStringLiteral("shur-g")).toString();
     lastGushehId_ = settings_.value(QStringLiteral("lastGushehId"), QString()).toString();
+    lastActiveMode_ = std::clamp(settings_.value(QStringLiteral("lastActiveMode"), 0).toInt(), 0, 2);
     fontFamily_ = QStringLiteral("Noto Sans Arabic");
+
+    // One-time migration of legacy global checkpoint into per-(presetId, gushehId) storage
+    if (settings_.childGroups().contains(QStringLiteral("guidedCheckpoint"))) {
+        settings_.beginGroup(QStringLiteral("guidedCheckpoint"));
+        const GuidedCheckpoint legacy = readCheckpointFromGroup(settings_);
+        settings_.endGroup();
+        if (legacy.valid && !legacy.presetId.isEmpty()) {
+            saveGuidedCheckpoint(legacy);
+        }
+        settings_.remove(QStringLiteral("guidedCheckpoint"));
+        settings_.sync();
+    }
 }
 
 void AppSettings::setLanguage(const QString& lang) {
@@ -94,79 +181,46 @@ void AppSettings::setLastGushehId(const QString& id) {
     emit lastGushehIdChanged();
 }
 
+void AppSettings::setLastActiveMode(int mode) {
+    const int m = std::clamp(mode, 0, 2);
+    if (lastActiveMode_ != m) {
+        lastActiveMode_ = m;
+        settings_.setValue(QStringLiteral("lastActiveMode"), lastActiveMode_);
+        settings_.sync();
+        emit lastActiveModeChanged();
+    } else if (settings_.value(QStringLiteral("lastActiveMode"), -1).toInt() != m) {
+        settings_.setValue(QStringLiteral("lastActiveMode"), lastActiveMode_);
+        settings_.sync();
+    }
+}
+
 void AppSettings::setBundledFontFamily(const QString& family) {
     if (family.isEmpty() || fontFamily_ == family) return;
     fontFamily_ = family;
     emit fontFamilyChanged();
 }
 
-GuidedCheckpoint AppSettings::loadGuidedCheckpoint() const {
-    GuidedCheckpoint cp;
+GuidedCheckpoint AppSettings::loadGuidedCheckpoint(const QString& presetId, const QString& gushehId) const {
+    if (presetId.isEmpty()) return GuidedCheckpoint{};
     auto& s = const_cast<QSettings&>(settings_);
-    s.beginGroup(QStringLiteral("guidedCheckpoint"));
-    cp.valid = s.value(QStringLiteral("valid"), false).toBool();
-    if (cp.valid) {
-        cp.presetId = s.value(QStringLiteral("presetId")).toString();
-        cp.gushehId = s.value(QStringLiteral("gushehId")).toString();
-        cp.step = std::clamp(s.value(QStringLiteral("step"), 0).toInt(), 0, 26);
-
-        // Flat string maps: "L1:1,M2:2" -> QVariantMap for reliable INI serialization
-        const QString statusesStr = s.value(QStringLiteral("statuses")).toString();
-        if (!statusesStr.isEmpty()) {
-            const auto pairs = statusesStr.split(QLatin1Char(','), Qt::SkipEmptyParts);
-            for (const auto& pair : pairs) {
-                const auto kv = pair.split(QLatin1Char(':'));
-                if (kv.size() == 2) {
-                    bool ok = false;
-                    const int st = kv[1].toInt(&ok);
-                    if (ok && st > 0 && st <= 3) cp.statuses.insert(kv[0], st);
-                }
-            }
-        }
-        const QString centsStr = s.value(QStringLiteral("cents")).toString();
-        if (!centsStr.isEmpty()) {
-            const auto pairs = centsStr.split(QLatin1Char(','), Qt::SkipEmptyParts);
-            for (const auto& pair : pairs) {
-                const auto kv = pair.split(QLatin1Char(':'));
-                if (kv.size() == 2) {
-                    bool ok = false;
-                    const double c = kv[1].toDouble(&ok);
-                    if (ok) cp.cents.insert(kv[0], c);
-                }
-            }
-        }
-        const auto loadDoubles = [&](const QString& key, std::array<double, 10>& arr) {
-            const QStringList parts = s.value(key).toString().split(QLatin1Char(','), Qt::SkipEmptyParts);
-            for (int i = 0; i < parts.size() && i < 10; ++i) {
-                bool ok = false;
-                const double v = parts[i].toDouble(&ok);
-                if (ok) arr[static_cast<size_t>(i)] = v;
-            }
-        };
-        const auto loadInts = [&](const QString& key, std::array<int, 10>& arr) {
-            const QStringList parts = s.value(key).toString().split(QLatin1Char(','), Qt::SkipEmptyParts);
-            for (int i = 0; i < parts.size() && i < 10; ++i) {
-                bool ok = false;
-                const int v = parts[i].toInt(&ok);
-                if (ok) arr[static_cast<size_t>(i)] = v;
-            }
-        };
-        loadDoubles(QStringLiteral("midHz"), cp.midHz);
-        loadInts(QStringLiteral("bridgeAdvice"), cp.bridgeAdvice);
-        loadDoubles(QStringLiteral("bridgeErr"), cp.bridgeErr);
-        if (cp.presetId.isEmpty()) {
-            cp.valid = false;
-        }
-    }
+    const QString groupPath = QStringLiteral("guidedCheckpoints/") + checkpointGroupKey(presetId, gushehId);
+    s.beginGroup(groupPath);
+    GuidedCheckpoint cp = readCheckpointFromGroup(s);
     s.endGroup();
+    if (cp.valid && (cp.presetId != presetId || cp.gushehId != gushehId)) {
+        cp.valid = false;
+    }
     return cp;
 }
 
 void AppSettings::saveGuidedCheckpoint(const GuidedCheckpoint& cp) {
-    settings_.beginGroup(QStringLiteral("guidedCheckpoint"));
+    if (cp.presetId.isEmpty()) return;
+    const QString groupPath = QStringLiteral("guidedCheckpoints/") + checkpointGroupKey(cp.presetId, cp.gushehId);
+    settings_.beginGroup(groupPath);
     settings_.setValue(QStringLiteral("valid"), cp.valid);
     settings_.setValue(QStringLiteral("presetId"), cp.presetId);
     settings_.setValue(QStringLiteral("gushehId"), cp.gushehId);
+    settings_.setValue(QStringLiteral("activeMode"), std::clamp(cp.activeMode, 0, 2));
     settings_.setValue(QStringLiteral("step"), std::clamp(cp.step, 0, 26));
 
     QStringList statusParts;
@@ -194,7 +248,9 @@ void AppSettings::saveGuidedCheckpoint(const GuidedCheckpoint& cp) {
     settings_.sync();
 }
 
-void AppSettings::clearGuidedCheckpoint() {
-    settings_.remove(QStringLiteral("guidedCheckpoint"));
+void AppSettings::clearGuidedCheckpoint(const QString& presetId, const QString& gushehId) {
+    if (presetId.isEmpty()) return;
+    const QString groupPath = QStringLiteral("guidedCheckpoints/") + checkpointGroupKey(presetId, gushehId);
+    settings_.remove(groupPath);
     settings_.sync();
 }

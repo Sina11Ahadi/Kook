@@ -13,6 +13,12 @@
     <message><source>Retune</source><translation>تغییرات</translation></message>
     <message><source>Settings</source><translation>تنظیمات</translation></message>
     <message><source>Allow Mic</source><translation>اجازه میکروفون</translation></message>
+    <message><source>Ready to Tune</source><translation>آماده کوک سنتور</translation></message>
+    <message><source>Place your microphone near the santur and press Start Tuning when ready.</source><translation>میکروفون را نزدیک سنتور قرار دهید و هنگام آمادگی روی «شروع کوک» بزنید.</translation></message>
+    <message><source>Mode: %1</source><translation>حالت: %1</translation></message>
+    <message><source>Checkpoint: %1</source><translation>نقطه ذخیره: %1</translation></message>
+    <message><source>Start Tuning</source><translation>شروع کوک</translation></message>
+    <message><source>Start from Step 1</source><translation>شروع از مرحله ۱</translation></message>
 </context>
 <context>
     <name>TunerGauge</name>

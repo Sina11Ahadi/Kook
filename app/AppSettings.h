@@ -11,7 +11,8 @@ struct GuidedCheckpoint {
     bool valid = false;
     QString presetId;
     QString gushehId;
-    int step = 0; // 0..26
+    int activeMode = 1; // 0=Free, 1=Guided, 2=Retune Diff
+    int step = 0;       // 0..26
     QVariantMap statuses;               // posId -> int status (0..3)
     QVariantMap cents;                  // posId -> double lastCents
     std::array<double, 10> midHz{};     // 1..9
@@ -31,6 +32,7 @@ class AppSettings : public QObject {
     Q_PROPERTY(bool lowAtBottom READ lowAtBottom WRITE setLowAtBottom NOTIFY lowAtBottomChanged)
     Q_PROPERTY(QString lastPresetId READ lastPresetId WRITE setLastPresetId NOTIFY lastPresetIdChanged)
     Q_PROPERTY(QString lastGushehId READ lastGushehId WRITE setLastGushehId NOTIFY lastGushehIdChanged)
+    Q_PROPERTY(int lastActiveMode READ lastActiveMode WRITE setLastActiveMode NOTIFY lastActiveModeChanged)
     Q_PROPERTY(QString fontFamily READ fontFamily NOTIFY fontFamilyChanged)
 
 public:
@@ -66,12 +68,15 @@ public:
     QString lastGushehId() const { return lastGushehId_; }
     void setLastGushehId(const QString& id);
 
+    int lastActiveMode() const { return lastActiveMode_; }
+    void setLastActiveMode(int mode);
+
     QString fontFamily() const { return fontFamily_; }
     void setBundledFontFamily(const QString& family);
 
-    GuidedCheckpoint loadGuidedCheckpoint() const;
+    GuidedCheckpoint loadGuidedCheckpoint(const QString& presetId, const QString& gushehId) const;
     void saveGuidedCheckpoint(const GuidedCheckpoint& cp);
-    void clearGuidedCheckpoint();
+    void clearGuidedCheckpoint(const QString& presetId, const QString& gushehId);
 
 signals:
     void languageChanged();
@@ -83,6 +88,7 @@ signals:
     void lowAtBottomChanged();
     void lastPresetIdChanged();
     void lastGushehIdChanged();
+    void lastActiveModeChanged();
     void fontFamilyChanged();
 
 private:
@@ -96,5 +102,6 @@ private:
     bool lowAtBottom_ = true;
     QString lastPresetId_;
     QString lastGushehId_;
+    int lastActiveMode_ = 0;
     QString fontFamily_;
 };

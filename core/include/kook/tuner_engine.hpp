@@ -96,7 +96,7 @@ private:
     size_t hopSize_ = 1024;
     double a4_ = 440.0;
     double koronCents_ = -50.0;
-    double clarityThreshold_ = 0.8;
+    double clarityThreshold_ = 0.72;
     bool computeSpectrum_ = true;
 
     theory::Tuning tuning_;
@@ -122,6 +122,7 @@ private:
     Reading lastValidReading_;
     bool hasLastValid_ = false;
     int holdHopsRemaining_ = 0;
+    int silentHops_ = 0;
 };
 
 } // namespace kook

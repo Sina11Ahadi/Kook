@@ -6,6 +6,7 @@
 #include "kook/theory/presets.hpp"
 #include "kook/tuner_engine.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <iostream>
 #include <random>
@@ -295,6 +296,142 @@ int main() {
         }
         KOOK_CHECK(ctx, validCount >= 5);
         KOOK_CHECK_NEAR(ctx, maxErr, 0.0, 1.5);
+    }
+
+    // 8. Quiet single-string tuning sensitivity & responsiveness tests
+    //    Models a softly plucked single string captured on a laptop mic:
+    //    - 1 string (no unison pair reinforcement)
+    //    - fundamental attenuated by -10 dB relative to 2*f0
+    //    - harmonics h=1..6 with B = 1e-4
+    //    - faster decay (0.45 s), quiet RMS (~-30 dBFS)
+    //    - -46 dB background noise floor
+    auto synthesizeQuietSingleString = [&](double f0,
+                                           double durationSec,
+                                           double noiseDb = -46.0,
+                                           uint32_t seed = 900) {
+        const size_t n = static_cast<size_t>(durationSec * sr);
+        std::vector<float> buf(n, 0.0f);
+        std::mt19937 rng(seed);
+        std::normal_distribution<double> gauss(0.0, 1.0);
+        const double noiseAmp = std::pow(10.0, noiseDb / 20.0);
+        const double B = 1e-4;
+        const double decaySec = 0.45;
+        const size_t attackSamples = static_cast<size_t>(0.015 * sr);
+
+        for (size_t i = 0; i < n; ++i) {
+            const double t = static_cast<double>(i) / sr;
+            const double env = std::exp(-t / decaySec);
+            const double attackFade = (i < static_cast<size_t>(0.002 * sr))
+                                          ? static_cast<double>(i) / (0.002 * sr)
+                                          : 1.0;
+            double s = 0.0;
+            for (int h = 1; h <= 6; ++h) {
+                const double fh = f0 * h * std::sqrt(1.0 + B * h * h);
+                if (fh >= sr * 0.45) break;
+                // Fundamental attenuated by -10 dB (~0.316x) relative to h=2
+                double hAmp = (h == 1) ? 0.316 : (1.0 / (static_cast<double>(h) * 0.5));
+                hAmp *= std::exp(-t * (h - 1) * 0.9 / decaySec);
+                s += hAmp * std::sin(2.0 * kPi * fh * t);
+            }
+            // Scale so initial RMS is around -30 dBFS (~0.0316)
+            s *= 0.042 * env * attackFade;
+            if (i < attackSamples) {
+                const double aEnv = 1.0 - static_cast<double>(i) / static_cast<double>(attackSamples);
+                s += 0.02 * aEnv * gauss(rng);
+            }
+            s += noiseAmp * gauss(rng);
+            buf[i] = static_cast<float>(s);
+        }
+        return buf;
+    };
+
+    // 8a. Quiet single string on L1 (164.8138 Hz) and L4 (220.0 Hz), locked and free
+    for (const auto& tc : std::vector<std::pair<std::string, double>>{{"L1", 164.8138}, {"L4", 220.0}}) {
+        for (bool locked : {false, true}) {
+            auto mahurC = kook::theory::findPreset("mahur-c");
+            kook::TunerEngine engine(sr, 4096, 1024);
+            engine.setTuning(mahurC->buildTuning());
+            engine.setComputeSpectrum(false);
+            if (locked) {
+                engine.setLockedPosition(tc.first);
+            }
+
+            std::vector<float> stream(static_cast<size_t>(0.15 * sr), 0.0f);
+            auto pluck = synthesizeQuietSingleString(tc.second, 0.55, -46.0, locked ? 901 : 902);
+            stream.insert(stream.end(), pluck.begin(), pluck.end());
+
+            auto readings = engine.push(stream.data(), stream.size());
+            int validCount = 0;
+            std::vector<double> errs;
+            double lastFreq = 0.0;
+            for (const auto& r : readings) {
+                if (r.valid && !r.holding) {
+                    ++validCount;
+                    errs.push_back(std::fabs(centsError(r.freq, tc.second)));
+                    lastFreq = r.freq;
+                }
+            }
+            KOOK_CHECK(ctx, validCount >= 6);
+            if (!errs.empty()) {
+                std::sort(errs.begin(), errs.end());
+                const double medErr = errs[errs.size() / 2];
+                const double finalErr = std::fabs(centsError(lastFreq, tc.second));
+                if (medErr > 2.0 || finalErr > 2.0) {
+                    ctx.fail(__FILE__, __LINE__,
+                             "Quiet single-string error too high for " + tc.first +
+                             (locked ? " (locked)" : " (free)") +
+                             ": med=" + std::to_string(medErr) +
+                             "c final=" + std::to_string(finalErr) + "c");
+                }
+                ++ctx.checks;
+            }
+        }
+    }
+
+    // 8b. Peg-tuning sequence while locked to L4 (220.0 Hz):
+    //     3 quiet single-string plucks separated by 0.15 s of -58 dB room noise
+    //     at 250.0 Hz (+221c), 227.76 Hz (+60c), and 220.0 Hz (0c).
+    {
+        auto mahurC = kook::theory::findPreset("mahur-c");
+        kook::TunerEngine engine(sr, 4096, 1024);
+        engine.setTuning(mahurC->buildTuning());
+        engine.setComputeSpectrum(false);
+        engine.setLockedPosition("L4");
+
+        const double seqFreqs[] = {250.0, 227.76, 220.0};
+        std::mt19937 rngPause(950);
+        std::normal_distribution<double> gaussPause(0.0, 1.0);
+        const double pauseNoiseAmp = std::pow(10.0, -58.0 / 20.0);
+
+        for (size_t s = 0; s < 3; ++s) {
+            std::vector<float> pause(static_cast<size_t>(0.15 * sr), 0.0f);
+            for (auto& v : pause) v = static_cast<float>(pauseNoiseAmp * gaussPause(rngPause));
+            engine.push(pause.data(), pause.size());
+
+            auto pluck = synthesizeQuietSingleString(seqFreqs[s], 0.55, -46.0, 960 + static_cast<uint32_t>(s));
+            auto readings = engine.push(pluck.data(), pluck.size());
+
+            int validCount = 0;
+            std::vector<double> errs;
+            for (const auto& r : readings) {
+                if (r.valid && !r.holding) {
+                    ++validCount;
+                    errs.push_back(std::fabs(centsError(r.freq, seqFreqs[s])));
+                }
+            }
+            KOOK_CHECK(ctx, validCount >= 4);
+            if (!errs.empty()) {
+                std::sort(errs.begin(), errs.end());
+                const double medErr = errs[errs.size() / 2];
+                if (medErr > 2.5) {
+                    ctx.fail(__FILE__, __LINE__,
+                             "Peg-tuning sequence step " + std::to_string(s) +
+                             " (" + std::to_string(seqFreqs[s]) + " Hz) error too high: med=" +
+                             std::to_string(medErr) + "c");
+                }
+                ++ctx.checks;
+            }
+        }
     }
 
     std::cout << "test_dsp: " << ctx.checks << " checks, "
